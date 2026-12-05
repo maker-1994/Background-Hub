@@ -1,0 +1,6 @@
+{
+  "name": "EVENT STUDIO – Background Designer & Media Organizer",
+  "description": "Studio desain latar belakang acara formal dan nonformal lengkap dengan animation studio, ornamen dekoratif, music player, video & YouTube player, media organizer, dan integrasi Google Drive.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
