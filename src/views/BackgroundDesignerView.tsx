@@ -74,7 +74,7 @@ export const BackgroundDesignerView: React.FC = () => {
     deleteProject,
     createNewProject,
     duplicateActiveProject,
-    importProjectJson,
+    importProjectPackage,
     mediaItems,
     uploadMediaFiles,
     saveBlobAsset,
@@ -451,12 +451,11 @@ export const BackgroundDesignerView: React.FC = () => {
           <input
             ref={jsonImportRef}
             type="file"
-            accept=".json,application/json"
+            accept=".estd,.zip,.json,application/zip,application/json"
             onChange={async (e) => {
               const file = e.target.files?.[0];
               if (!file) return;
-              const text = await file.text();
-              importProjectJson(text);
+              await importProjectPackage(file);
               setSelectedId(null);
               e.target.value = '';
             }}
@@ -465,7 +464,7 @@ export const BackgroundDesignerView: React.FC = () => {
           <button
             type="button"
             onClick={() => jsonImportRef.current?.click()}
-            title="Impor file proyek desain (.json)"
+            title="Impor paket desain (.estd / .zip / .json)"
             className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <FileJson className="h-3.5 w-3.5" />

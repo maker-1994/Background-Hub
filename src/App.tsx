@@ -130,7 +130,7 @@ const StudioShell: React.FC = () => {
     projects,
     activeProject,
     setActiveProjectId,
-    importProjectJson,
+    importSharedProject,
     currentTrack,
     isPlayingAudio,
     audioTime,
@@ -174,10 +174,10 @@ const StudioShell: React.FC = () => {
       if (parsed.mode === 'stage') {
         setSharedStageProject(decoded);
       } else {
-        importProjectJson(JSON.stringify(decoded));
+        await importSharedProject(decoded, { nameSuffix: ' (Bersama)', silent: true });
         setActiveMenu('designer');
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
-        notify(`Desain "${decoded.name}" berhasil dimuat dari link.`, 'success');
+        notify(`Desain "${decoded.name}" berhasil dimuat beserta gambar & logonya.`, 'success');
       }
     };
 
@@ -185,7 +185,7 @@ const StudioShell: React.FC = () => {
     const onHashChange = () => void processHash();
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [importProjectJson, notify, setActiveMenu]);
+  }, [importSharedProject, notify, setActiveMenu]);
 
   const currentNav = ALL_NAV_ITEMS.find((n) => n.key === activeMenu) || ALL_NAV_ITEMS[0];
   const isDark = (settings.theme ?? 'dark') === 'dark';
@@ -268,12 +268,12 @@ const StudioShell: React.FC = () => {
     return (
       <SharedStageView
         project={sharedStageProject}
-        onImportAndEdit={(proj) => {
-          importProjectJson(JSON.stringify(proj));
+        onImportAndEdit={async (proj) => {
+          await importSharedProject(proj, { nameSuffix: ' (Bersama)', silent: true });
           setSharedStageProject(null);
           setActiveMenu('designer');
           window.history.replaceState(null, '', window.location.pathname + window.location.search);
-          notify(`Desain "${proj.name}" disimpan ke studio lokal Anda.`, 'success');
+          notify(`Desain "${proj.name}" disimpan ke studio lokal Anda beserta asetnya.`, 'success');
         }}
         onExitToStudio={() => {
           setSharedStageProject(null);

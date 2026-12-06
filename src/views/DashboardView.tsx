@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   FileText,
@@ -52,8 +52,10 @@ export const DashboardView: React.FC = () => {
     driveState,
     settings,
     createNewProject,
+    importProjectPackage,
   } = useStudio();
 
+  const packageInputRef = useRef<HTMLInputElement | null>(null);
   const [showNewModal, setShowNewModal] = useState(false);
   const [shareProject, setShareProject] = useState<DesignProject | null>(null);
   const [newName, setNewName] = useState('Acara Spesial 2026');
@@ -176,6 +178,30 @@ export const DashboardView: React.FC = () => {
           >
             <Sparkles className="h-3.5 w-3.5" />
             Animation Studio
+          </button>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+          <input
+            ref={packageInputRef}
+            type="file"
+            accept=".estd,.zip,.json,application/zip,application/json"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              const imported = await importProjectPackage(file);
+              e.target.value = '';
+              if (imported) {
+                setActiveMenu('designer');
+              }
+            }}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => packageInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 hover:text-emerald-600 dark:hover:text-emerald-300"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Buka Paket (.estd)
           </button>
         </div>
       </section>

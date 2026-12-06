@@ -28,6 +28,11 @@ import {
   getBlobFromIndexedDb,
   saveBlobToIndexedDb,
 } from '../services/localMediaDb';
+import {
+  importDesignPackageFile,
+  persistInlineImagesToIndexedDb,
+  sanitizeSharedProject,
+} from '../utils/shareLink';
 import type {
   AudioTrack,
   CustomFolder,
@@ -340,6 +345,11 @@ interface StudioContextValue {
   duplicateActiveProject: () => DesignProject;
   loadTemplateIntoNewProject: (templateId: string) => DesignProject;
   importProjectJson: (jsonText: string) => DesignProject | null;
+  importSharedProject: (
+    project: DesignProject,
+    opts?: { nameSuffix?: string; silent?: boolean }
+  ) => Promise<DesignProject>;
+  importProjectPackage: (file: File) => Promise<DesignProject | null>;
   saveActiveProject: (alsoUploadToDrive?: boolean) => Promise<void>;
   deleteProject: (id: string) => void;
 
@@ -1080,6 +1090,104 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     },
     [notify]
+  );
+
+  const importSharedProject = useCallback(
+    async (
+      project: DesignProject,
+      opts?: { nameSuffix?: string; silent?: boolean }
+    ): Promise<DesignProject> => {
+      const persisted = await persistInlineImagesToIndexedDb(project);
+      const now = new Date().toISOString();
+      const suffix = opts?.nameSuffix ?? '';
+      const baseName = persisted.name.trim() || 'Desain Bersama';
+      const imported: DesignProject = {
+        ...persisted,
+        id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: suffix && !baseName.endsWith(suffix) ? `${baseName}${suffix}` : baseName,
+        createdAt: now,
+        updatedAt: now,
+      };
+      setProjects((prev) => {
+        const next = [imported, ...prev];
+        try {
+          localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(next));
+        } catch {
+          // ignore quota error
+        }
+        return next;
+      });
+      setActiveProjectId(imported.id);
+      if (!opts?.silent) {
+        notify(`Desain "${imported.name}" berhasil dimuat beserta asetnya.`, 'success');
+      }
+      return imported;
+    },
+    [notify]
+  );
+
+  const importProjectPackage = useCallback(
+    async (file: File): Promise<DesignProject | null> => {
+      const lowerName = file.name.toLowerCase();
+      try {
+        if (lowerName.endsWith('.json') || file.type === 'application/json') {
+          const text = await file.text();
+          const parsed = JSON.parse(text) as Partial<DesignProject>;
+          const sanitized = sanitizeSharedProject(parsed);
+          if (!sanitized) {
+            notify('Format file proyek JSON tidak valid.', 'error');
+            return null;
+          }
+          const imported = await importSharedProject(sanitized, {
+            nameSuffix: ' (Impor)',
+            silent: true,
+          });
+          notify(`Desain "${imported.name}" berhasil diimpor.`, 'success');
+          return imported;
+        }
+
+        const result = await importDesignPackageFile(file);
+        if (!result) {
+          notify('Format paket desain (.estd) tidak valid.', 'error');
+          return null;
+        }
+
+        const now = new Date().toISOString();
+        const baseName = result.project.name.trim() || 'Desain Impor';
+        const imported: DesignProject = {
+          ...result.project,
+          id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name: baseName.endsWith('(Impor)') ? baseName : `${baseName} (Impor)`,
+          createdAt: now,
+          updatedAt: now,
+        };
+        setProjects((prev) => {
+          const next = [imported, ...prev];
+          try {
+            localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(next));
+          } catch {
+            // ignore quota error
+          }
+          return next;
+        });
+        setActiveProjectId(imported.id);
+        notify(
+          result.restoredAssetCount > 0
+            ? `Paket "${imported.name}" berhasil dimuat (${result.restoredAssetCount} foto/logo asli dipulihkan).`
+            : `Paket "${imported.name}" berhasil dimuat.`,
+          'success'
+        );
+        return imported;
+      } catch (err) {
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Gagal membuka file paket desain.';
+        notify(msg, 'error');
+        return null;
+      }
+    },
+    [importSharedProject, notify]
   );
 
   const saveActiveProject = useCallback(
@@ -2331,6 +2439,8 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     duplicateActiveProject,
     loadTemplateIntoNewProject,
     importProjectJson,
+    importSharedProject,
+    importProjectPackage,
     saveActiveProject,
     deleteProject,
     mediaItems,
