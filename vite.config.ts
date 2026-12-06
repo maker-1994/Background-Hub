@@ -52,8 +52,12 @@ export default defineConfig(() => {
             .replace(/^https?:\/\//i, '')
             .replace(/\/.*$/, '')
             .toLowerCase();
+          const distCname = path.join(distDir, 'CNAME');
+          const rootCname = path.resolve(__dirname, 'CNAME');
           if (sanitizedDomain && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(sanitizedDomain)) {
-            fs.writeFileSync(path.join(distDir, 'CNAME'), `${sanitizedDomain}\n`);
+            fs.writeFileSync(distCname, `${sanitizedDomain}\n`);
+          } else if (!fs.existsSync(distCname) && fs.existsSync(rootCname)) {
+            fs.copyFileSync(rootCname, distCname);
           }
         },
       },

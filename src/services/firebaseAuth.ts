@@ -4,6 +4,7 @@ import {
   signInWithPopup,
   GoogleAuthProvider,
   onAuthStateChanged,
+  type Auth,
   type User,
 } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -13,16 +14,27 @@ export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/spreadsheets',
 ];
 
-const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
-const auth = getAuth(app);
+let auth: Auth | null = null;
+let provider: GoogleAuthProvider | null = null;
 
-const provider = new GoogleAuthProvider();
-for (const scope of WORKSPACE_SCOPES) {
-  provider.addScope(scope);
+try {
+  const hasConfig = Boolean(firebaseConfig && firebaseConfig.apiKey && firebaseConfig.projectId);
+  if (hasConfig) {
+    const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    provider = new GoogleAuthProvider();
+    for (const scope of WORKSPACE_SCOPES) {
+      provider.addScope(scope);
+    }
+    provider.setCustomParameters({
+      prompt: 'consent',
+    });
+  }
+} catch (err) {
+  console.warn('Firebase Auth tidak aktif pada lingkungan ini (mode lokal tetap berjalan):', err);
+  auth = null;
+  provider = null;
 }
-provider.setCustomParameters({
-  prompt: 'consent',
-});
 
 // Keep access token strictly in memory (never localStorage or sessionStorage)
 let isSigningIn = false;
@@ -32,19 +44,34 @@ export const initAuth = (
   onAuthSuccess?: (user: User, token: string | null) => void,
   onAuthFailure?: () => void
 ) => {
-  return onAuthStateChanged(auth, (user: User | null) => {
-    if (user) {
-      if (!isSigningIn) {
-        if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
+  if (!auth) {
+    cachedAccessToken = null;
+    if (onAuthFailure) onAuthFailure();
+    return () => {};
+  }
+  try {
+    return onAuthStateChanged(auth, (user: User | null) => {
+      if (user) {
+        if (!isSigningIn) {
+          if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
+        }
+      } else {
+        cachedAccessToken = null;
+        if (onAuthFailure) onAuthFailure();
       }
-    } else {
-      cachedAccessToken = null;
-      if (onAuthFailure) onAuthFailure();
-    }
-  });
+    });
+  } catch {
+    if (onAuthFailure) onAuthFailure();
+    return () => {};
+  }
 };
 
 export const googleSignIn = async (): Promise<{ user: User; accessToken: string }> => {
+  if (!auth || !provider) {
+    throw new Error(
+      'Login Google belum aktif di domain ini. Gunakan penyimpanan lokal perangkat yang sudah aktif otomatis.'
+    );
+  }
   try {
     isSigningIn = true;
     const result = await signInWithPopup(auth, provider);
@@ -64,6 +91,8 @@ export const getAccessToken = (): string | null => {
 };
 
 export const logoutGoogle = async (): Promise<void> => {
-  await auth.signOut();
+  if (auth) {
+    await auth.signOut().catch(() => {});
+  }
   cachedAccessToken = null;
 };
