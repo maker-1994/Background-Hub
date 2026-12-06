@@ -18,6 +18,7 @@ import {
   Redo2,
   Save,
   Shapes,
+  Share2,
   Sparkles,
   Trash2,
   Type,
@@ -26,6 +27,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { DesignStage } from '../components/DesignStage';
+import { ShareDesignModal } from '../components/ShareDesignModal';
 import { useStudio } from '../context/StudioContext';
 import { ORNAMENT_LIBRARY } from '../data/ornaments';
 import { CATEGORY_SUBCATEGORIES, TEMPLATE_LIBRARY } from '../data/templates';
@@ -88,6 +90,7 @@ export const BackgroundDesignerView: React.FC = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showGrid, setShowGrid] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
   const [mediaPickerKind, setMediaPickerKind] = useState<null | 'Logo' | 'Gambar'>(null);
   const [exportingState, setExportingState] = useState<{ active: boolean; label: string; progress: number }>({
     active: false,
@@ -547,11 +550,21 @@ export const BackgroundDesignerView: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => void saveActiveProject(true)}
+            onClick={() => void saveActiveProject()}
             className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
           >
             <Save className="h-3.5 w-3.5" />
             Simpan
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowShareModal(true)}
+            title="Buat link untuk dipakai di perangkat lain"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-50/90 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            Bagikan Link
           </button>
 
           <button
@@ -1810,6 +1823,11 @@ export const BackgroundDesignerView: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ShareDesignModal
+        project={showShareModal ? activeProject : null}
+        onClose={() => setShowShareModal(false)}
+      />
     </div>
   );
 };

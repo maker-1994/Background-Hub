@@ -29,14 +29,18 @@ import {
   Play,
   Search,
   Settings,
+  Share2,
   SkipForward,
   Sparkles,
   Sun,
   X,
 } from 'lucide-react';
 import { PresentationOverlay } from './components/PresentationOverlay';
+import { ShareDesignModal } from './components/ShareDesignModal';
+import { SharedStageView } from './components/SharedStageView';
 import { StudioProvider, useStudio } from './context/StudioContext';
-import type { MenuKey } from './types/studio';
+import type { DesignProject, MenuKey } from './types/studio';
+import { decodeDesignSharePayload, parseShareHash } from './utils/shareLink';
 import { AnimationStudioView } from './views/AnimationStudioView';
 import { BackgroundDesignerView } from './views/BackgroundDesignerView';
 import { DashboardView } from './views/DashboardView';
@@ -124,7 +128,9 @@ const StudioShell: React.FC = () => {
     driveState,
     signInWithGoogle,
     projects,
+    activeProject,
     setActiveProjectId,
+    importProjectJson,
     currentTrack,
     isPlayingAudio,
     audioTime,
@@ -134,6 +140,7 @@ const StudioShell: React.FC = () => {
     settings,
     updateSettings,
     toasts,
+    notify,
     confirmRequest,
     closeConfirm,
   } = useStudio();
@@ -143,7 +150,42 @@ const StudioShell: React.FC = () => {
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState('');
+  const [sharedStageProject, setSharedStageProject] = useState<DesignProject | null>(null);
+  const [shareActiveOpen, setShareActiveOpen] = useState(false);
   const paletteInputRef = useRef<HTMLInputElement | null>(null);
+  const lastHandledHashRef = useRef<string>('');
+
+  // Handle cross-device shared design URLs (#share=stage:... or #share=edit:...)
+  useEffect(() => {
+    const processHash = async () => {
+      const hash = window.location.hash;
+      if (!hash || hash === lastHandledHashRef.current) return;
+      const parsed = parseShareHash(hash);
+      if (!parsed) return;
+      lastHandledHashRef.current = hash;
+
+      const decoded = await decodeDesignSharePayload(parsed.payload);
+      if (!decoded) {
+        notify('Link desain tidak valid atau sudah rusak.', 'error');
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        return;
+      }
+
+      if (parsed.mode === 'stage') {
+        setSharedStageProject(decoded);
+      } else {
+        importProjectJson(JSON.stringify(decoded));
+        setActiveMenu('designer');
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        notify(`Desain "${decoded.name}" berhasil dimuat dari link.`, 'success');
+      }
+    };
+
+    void processHash();
+    const onHashChange = () => void processHash();
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [importProjectJson, notify, setActiveMenu]);
 
   const currentNav = ALL_NAV_ITEMS.find((n) => n.key === activeMenu) || ALL_NAV_ITEMS[0];
   const isDark = (settings.theme ?? 'dark') === 'dark';
@@ -222,11 +264,30 @@ const StudioShell: React.FC = () => {
     }
   };
 
+  if (sharedStageProject) {
+    return (
+      <SharedStageView
+        project={sharedStageProject}
+        onImportAndEdit={(proj) => {
+          importProjectJson(JSON.stringify(proj));
+          setSharedStageProject(null);
+          setActiveMenu('designer');
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          notify(`Desain "${proj.name}" disimpan ke studio lokal Anda.`, 'success');
+        }}
+        onExitToStudio={() => {
+          setSharedStageProject(null);
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }}
+      />
+    );
+  }
+
   return (
-    <div className="flex min-h-screen studio-canvas-bg text-slate-900 dark:text-slate-100">
+    <div className="flex min-h-screen studio-canvas-bg text-[#1e2430] dark:text-[#d8dee9]">
       {/* Desktop Sidebar */}
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col justify-between border-r border-slate-200/80 bg-white/95 backdrop-blur-xl transition-[width] duration-200 dark:border-slate-800/80 dark:bg-[#080c17]/95 lg:flex ${
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col justify-between border-r border-stone-200/80 bg-[#fdfcf9]/95 backdrop-blur-xl transition-[width] duration-200 dark:border-slate-800/75 dark:bg-[#10151f]/95 lg:flex ${
           sidebarCollapsed ? 'w-[72px]' : 'w-[252px]'
         }`}
       >
@@ -509,7 +570,7 @@ const StudioShell: React.FC = () => {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Refined Glassmorphic Top Header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/80 px-4 backdrop-blur-xl dark:border-slate-800/75 dark:bg-[#060911]/80 lg:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-stone-200/80 bg-[#fdfcf9]/82 px-4 backdrop-blur-xl dark:border-slate-800/70 dark:bg-[#0d1117]/82 lg:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -585,7 +646,7 @@ const StudioShell: React.FC = () => {
           </div>
         </main>
 
-        <footer className="border-t border-slate-200/75 px-4 py-3.5 dark:border-slate-800/70 lg:px-6">
+        <footer className="border-t border-stone-200/75 px-4 py-3.5 dark:border-slate-800/65 lg:px-6">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
             <span>
               EVENT STUDIO <span aria-hidden="true">·</span>{' '}
@@ -593,7 +654,7 @@ const StudioShell: React.FC = () => {
                 ? 'Penyimpanan Lokal & Drive'
                 : 'Penyimpanan Lokal Perangkat'}
             </span>
-            <div className="footer-credit-scene">
+            <div className="footer-credit-scene" title="Created by Karakter Figuran">
               <span className="footer-credit-flip tracking-wide text-slate-500 dark:text-slate-400">
                 <span>Created by</span>
                 <span className="font-display font-semibold text-indigo-600 dark:text-indigo-400">
@@ -716,6 +777,17 @@ const StudioShell: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
+                    setShareActiveOpen(true);
+                    setPaletteOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-800 hover:bg-indigo-50 dark:text-slate-100 dark:hover:bg-indigo-500/15"
+                >
+                  <Share2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  Bagikan Link Desain Aktif ({activeProject.name})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     updateSettings({ theme: isDark ? 'light' : 'dark' });
                     setPaletteOpen(false);
                   }}
@@ -733,6 +805,12 @@ const StudioShell: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Quick Share Modal triggered from Command Palette */}
+      <ShareDesignModal
+        project={shareActiveOpen ? activeProject : null}
+        onClose={() => setShareActiveOpen(false)}
+      />
 
       {/* Fullscreen Live Event Mode */}
       <PresentationOverlay />

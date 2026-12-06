@@ -12,14 +12,16 @@ import {
   Music,
   Play,
   Plus,
+  Share2,
   Sparkles,
   Upload,
 } from 'lucide-react';
 import { DesignStage } from '../components/DesignStage';
+import { ShareDesignModal } from '../components/ShareDesignModal';
 import { useStudio } from '../context/StudioContext';
 import { ORNAMENT_LIBRARY } from '../data/ornaments';
 import { CATEGORY_SUBCATEGORIES, TEMPLATE_LIBRARY } from '../data/templates';
-import type { DesignCategoryGroup } from '../types/studio';
+import type { DesignCategoryGroup, DesignProject } from '../types/studio';
 
 function formatBytes(bytes: number): string {
   if (!bytes) return '0 B';
@@ -53,6 +55,7 @@ export const DashboardView: React.FC = () => {
   } = useStudio();
 
   const [showNewModal, setShowNewModal] = useState(false);
+  const [shareProject, setShareProject] = useState<DesignProject | null>(null);
   const [newName, setNewName] = useState('Acara Spesial 2026');
   const [newCat, setNewCat] = useState<DesignCategoryGroup>('Acara Formal');
   const [newSub, setNewSub] = useState<string>(CATEGORY_SUBCATEGORIES['Acara Formal'][0]);
@@ -307,7 +310,7 @@ export const DashboardView: React.FC = () => {
               )}
             </div>
             {lastEditedProject && (
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex flex-wrap shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -320,12 +323,20 @@ export const DashboardView: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setShareProject(lastEditedProject)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-50/90 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  Bagikan Link
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setActiveProjectId(lastEditedProject.id);
                     setPresentationStageMode('design');
                     setPresentationOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-stone-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   <MonitorPlay className="h-3.5 w-3.5" />
                   Tampilkan
@@ -503,6 +514,14 @@ export const DashboardView: React.FC = () => {
                     </button>
                     <button
                       type="button"
+                      onClick={() => setShareProject(proj)}
+                      title="Bagikan link desain"
+                      className="rounded-md p-1 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         setActiveProjectId(proj.id);
                         setPresentationStageMode('design');
@@ -608,6 +627,11 @@ export const DashboardView: React.FC = () => {
           </form>
         </div>
       )}
+
+      <ShareDesignModal
+        project={shareProject}
+        onClose={() => setShareProject(null)}
+      />
     </div>
   );
 };
