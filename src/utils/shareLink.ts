@@ -420,6 +420,17 @@ export function sanitizeSharedProject(raw: Partial<DesignProject>): DesignProjec
           el.type === 'text' && el.textAnimationLoop !== undefined
             ? Boolean(el.textAnimationLoop)
             : undefined,
+        lineHeight:
+          el.type === 'text' && el.lineHeight !== undefined
+            ? clampNum(el.lineHeight, 0.9, 2.2, 1.2)
+            : undefined,
+        textTransform:
+          el.type === 'text' &&
+          (el.textTransform === 'none' ||
+            el.textTransform === 'uppercase' ||
+            el.textTransform === 'capitalize')
+            ? el.textTransform
+            : undefined,
       };
     })
     .filter((el) => el.type !== 'image' || Boolean(el.src) || Boolean(el.localId));

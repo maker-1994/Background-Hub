@@ -351,12 +351,14 @@ export const DesignStage: React.FC<DesignStageProps> = ({
 
                 return (
                   <div
-                    className={`flex h-full w-full items-center overflow-visible px-1 leading-tight ${animClass}`}
+                    className={`flex h-full w-full items-center overflow-visible px-1 ${animClass}`}
                     style={{
                       ...animVars,
                       fontFamily: `"${el.fontFamily || 'Plus Jakarta Sans'}", sans-serif`,
                       fontSize: `clamp(5px, ${((el.fontSize || 48) / (project.width || 1920)) * 100}cqw, 240px)`,
                       fontWeight: el.fontWeight || '600',
+                      lineHeight: el.lineHeight || 1.2,
+                      textTransform: el.textTransform || 'none',
                       textAlign: el.textAlign || 'center',
                       justifyContent:
                         el.textAlign === 'left'

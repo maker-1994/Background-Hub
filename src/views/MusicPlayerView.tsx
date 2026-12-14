@@ -20,9 +20,11 @@ import {
   Upload,
   Volume2,
   VolumeX,
+  Zap,
 } from 'lucide-react';
 import { useStudio } from '../context/StudioContext';
 import type { MusicCategory } from '../types/studio';
+import { SOUNDBOARD_PRESETS } from '../utils/soundboard';
 
 const MUSIC_CATEGORIES: MusicCategory[] = [
   'Musik pembukaan acara',
@@ -90,6 +92,7 @@ export const MusicPlayerView: React.FC = () => {
     removeTrackFromPlaylist,
     reorderPlaylistTrack,
     deleteAudioTrack,
+    triggerSoundEffect,
   } = useStudio();
 
   const [selectedCategory, setSelectedCategory] = useState<'Semua' | MusicCategory>('Semua');
@@ -390,6 +393,27 @@ export const MusicPlayerView: React.FC = () => {
                 className="mt-1 w-full accent-indigo-500"
               />
             </div>
+
+            <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  <Zap className="h-3.5 w-3.5 text-amber-500" />
+                  Efek Suara Instan (SFX)
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {SOUNDBOARD_PRESETS.slice(0, 4).map((pad) => (
+                  <button
+                    key={pad.id}
+                    type="button"
+                    onClick={() => triggerSoundEffect(pad.id)}
+                    className="truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left text-[11px] font-medium text-slate-700 hover:border-indigo-400 hover:bg-indigo-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-900"
+                  >
+                    {pad.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -475,9 +499,21 @@ export const MusicPlayerView: React.FC = () => {
 
           {activePlaylist && (
             <div className="border-t border-slate-200 dark:border-slate-800 pt-4">
-              <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Urutan Lagu: {activePlaylist.name} ({activePlaylist.trackIds.length})
-              </h4>
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="truncate text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Urutan Lagu: {activePlaylist.name} ({activePlaylist.trackIds.length})
+                </h4>
+                {activePlaylist.trackIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void playTrack(activePlaylist.trackIds[0])}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md bg-indigo-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-indigo-500"
+                  >
+                    <Play className="h-2.5 w-2.5" />
+                    Putar
+                  </button>
+                )}
+              </div>
               {activePlaylist.trackIds.length === 0 ? (
                 <p className="mt-2 text-xs text-slate-500">Belum ada lagu di playlist ini.</p>
               ) : (
@@ -668,10 +704,10 @@ export const MusicPlayerView: React.FC = () => {
                                 {track.title}
                               </p>
                               {isCurrent && isPlayingAudio && (
-                                <span className="inline-flex items-end gap-0.5 h-3" aria-label="Sedang diputar">
-                                  <span className="w-0.5 h-2 bg-indigo-500 dark:bg-indigo-400 animate-pulse" />
-                                  <span className="w-0.5 h-3 bg-indigo-400 dark:bg-indigo-300 animate-pulse" />
-                                  <span className="w-0.5 h-1.5 bg-indigo-500 dark:bg-indigo-400 animate-pulse" />
+                                <span className="inline-flex h-3 items-end gap-[2px] shrink-0" aria-label="Sedang diputar">
+                                  <span className="eq-bar h-full bg-indigo-500 dark:bg-indigo-400" style={{ animationDelay: '0ms' }} />
+                                  <span className="eq-bar h-full bg-indigo-400 dark:bg-indigo-300" style={{ animationDelay: '180ms' }} />
+                                  <span className="eq-bar h-full bg-indigo-500 dark:bg-indigo-400" style={{ animationDelay: '340ms' }} />
                                 </span>
                               )}
                             </div>

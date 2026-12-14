@@ -1,9 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { MonitorPlay, Pencil, Search } from 'lucide-react';
+import { Bookmark, MonitorPlay, Pencil, Search, Sparkles } from 'lucide-react';
 import { DesignStage } from '../components/DesignStage';
 import { useStudio } from '../context/StudioContext';
 import { CATEGORY_SUBCATEGORIES, TEMPLATE_LIBRARY } from '../data/templates';
 import type { DesignCategoryGroup } from '../types/studio';
+
+const FAV_STORAGE_KEY = 'event_studio_fav_templates_v1';
+
+function loadFavTemplates(): string[] {
+  try {
+    const raw = localStorage.getItem(FAV_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 export const TemplateLibraryView: React.FC = () => {
   const { loadTemplateIntoNewProject, setActiveMenu, setPresentationOpen, setPresentationStageMode } =
@@ -12,7 +25,23 @@ export const TemplateLibraryView: React.FC = () => {
   const [groupFilter, setGroupFilter] = useState<'Semua' | DesignCategoryGroup>('Semua');
   const [subFilter, setSubFilter] = useState<string>('Semua');
   const [toneFilter, setToneFilter] = useState<'Semua' | 'dark' | 'light'>('Semua');
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [onlyAnimatedText, setOnlyAnimatedText] = useState(false);
+  const [previewMotion, setPreviewMotion] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>(() => loadFavTemplates());
   const [search, setSearch] = useState('');
+
+  const toggleFavorite = (id: string) => {
+    setFavorites((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try {
+        localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const availableSubcategories = useMemo(() => {
     if (groupFilter === 'Semua') {
@@ -30,6 +59,17 @@ export const TemplateLibraryView: React.FC = () => {
       if (groupFilter !== 'Semua' && tpl.category !== groupFilter) return false;
       if (subFilter !== 'Semua' && tpl.subCategory !== subFilter) return false;
       if (toneFilter !== 'Semua' && (tpl.tone || 'dark') !== toneFilter) return false;
+      if (onlyFavorites && !favorites.includes(tpl.id)) return false;
+      if (
+        onlyAnimatedText &&
+        !tpl.elements.some(
+          (el) =>
+            (el.textEffect && el.textEffect !== 'none') ||
+            (el.textAnimation && el.textAnimation !== 'none')
+        )
+      ) {
+        return false;
+      }
       if (search.trim()) {
         const q = search.toLowerCase();
         return (
@@ -40,7 +80,7 @@ export const TemplateLibraryView: React.FC = () => {
       }
       return true;
     });
-  }, [groupFilter, subFilter, toneFilter, search]);
+  }, [groupFilter, subFilter, toneFilter, onlyFavorites, onlyAnimatedText, favorites, search]);
 
   return (
     <div className="space-y-6">
@@ -94,26 +134,66 @@ export const TemplateLibraryView: React.FC = () => {
         </div>
       </div>
 
-      {/* Category Tabs */}
+      {/* Category Tabs & Quick Filter Toggles */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1120] p-1 w-fit">
-          {(['Semua', 'Acara Formal', 'Acara Nonformal', 'Desain Khusus'] as const).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => {
-                setGroupFilter(cat);
-                setSubFilter('Semua');
-              }}
-              className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                groupFilter === cat
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1120] p-1 w-fit">
+            {(['Semua', 'Acara Formal', 'Acara Nonformal', 'Desain Khusus'] as const).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  setGroupFilter(cat);
+                  setSubFilter('Semua');
+                }}
+                className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  groupFilter === cat
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPreviewMotion((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium whitespace-nowrap ${
+              previewMotion
+                ? 'border-indigo-500 bg-indigo-600/15 text-indigo-700 dark:text-indigo-300'
+                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1120] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {previewMotion ? 'Animasi Aktif' : 'Preview Animasi'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setOnlyAnimatedText((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium whitespace-nowrap ${
+              onlyAnimatedText
+                ? 'border-indigo-500 bg-indigo-600/15 text-indigo-700 dark:text-indigo-300'
+                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1120] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900'
+            }`}
+          >
+            Efek & Animasi Teks
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setOnlyFavorites((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium whitespace-nowrap ${
+              onlyFavorites
+                ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1120] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900'
+            }`}
+          >
+            <Bookmark className="h-3.5 w-3.5" />
+            Favorit ({favorites.length})
+          </button>
         </div>
 
         <span className="font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
@@ -124,11 +204,12 @@ export const TemplateLibraryView: React.FC = () => {
       {/* Template Grid */}
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-12 text-center text-sm text-slate-500 dark:text-slate-400">
-          Tidak ada template yang cocok dengan pencarian Anda.
+          Tidak ada template yang cocok dengan pencarian atau filter Anda.
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((tpl) => {
+            const isFav = favorites.includes(tpl.id);
             const previewProject = {
               id: tpl.id,
               name: tpl.name,
@@ -139,7 +220,7 @@ export const TemplateLibraryView: React.FC = () => {
               height: 1080,
               background: tpl.background,
               elements: tpl.elements,
-              animation: { ...tpl.animation, playing: false },
+              animation: { ...tpl.animation, playing: previewMotion },
               createdAt: '',
               updatedAt: '',
             };
@@ -148,8 +229,21 @@ export const TemplateLibraryView: React.FC = () => {
                 key={tpl.id}
                 className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0b1120] transition-colors hover:border-indigo-500/50"
               >
-                <div className="overflow-hidden border-b border-slate-200 dark:border-slate-800/80 bg-black">
+                <div className="relative overflow-hidden border-b border-slate-200 dark:border-slate-800/80 bg-black">
                   <DesignStage project={previewProject} className="w-full" />
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(tpl.id)}
+                    title={isFav ? 'Hapus dari Favorit' : 'Simpan ke Favorit'}
+                    aria-label={isFav ? 'Hapus dari Favorit' : 'Simpan ke Favorit'}
+                    className={`absolute top-2.5 right-2.5 rounded-lg p-1.5 backdrop-blur-md transition-colors ${
+                      isFav
+                        ? 'bg-amber-500 text-white shadow-sm'
+                        : 'bg-black/45 text-white/80 hover:bg-black/70 hover:text-white'
+                    }`}
+                  >
+                    <Bookmark className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} />
+                  </button>
                 </div>
 
                 <div className="flex flex-1 flex-col justify-between p-4">

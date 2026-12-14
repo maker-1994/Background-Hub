@@ -19,6 +19,9 @@ import type {
   CustomFolder,
   DesignCategoryGroup,
   DesignProject,
+  LowerThirdConfig,
+  LowerThirdPreset,
+  LowerThirdTheme,
   MaterialItem,
   MediaCategory,
   MediaItem,
@@ -36,6 +39,7 @@ import type {
 } from '../types/studio';
 import { generateStudioAmbientWavBlob } from '../utils/audioSynth';
 import { buildMaterialEmbedUrl, detectMaterialKind } from '../utils/documentParser';
+import { playSoundEffect, type SoundEffectId } from '../utils/soundboard';
 
 export interface ToastMessage {
   id: string;
@@ -64,6 +68,8 @@ const STORAGE_KEYS = {
   SETTINGS: 'event_studio_settings_v1',
   RUNDOWN: 'event_studio_rundown_v1',
   STAGE_OVERLAY: 'event_studio_stage_overlay_v1',
+  LT_PRESETS: 'event_studio_lt_presets_v1',
+  SFX_VOLUME: 'event_studio_sfx_volume_v1',
 };
 
 const DEFAULT_SETTINGS: StudioSettings = {
@@ -74,6 +80,35 @@ const DEFAULT_SETTINGS: StudioSettings = {
   presenterHideDelaySec: 4,
   autoPauseMusicOnVideo: true,
 };
+
+const DEFAULT_LOWER_THIRD: LowerThirdConfig = {
+  visible: false,
+  title: 'Dr. H. Ahmad Fauzi, M.Kom',
+  subtitle: 'Keynote Speaker · Transformasi Digital 2026',
+  theme: 'indigo',
+  position: 'left',
+};
+
+const DEFAULT_LOWER_THIRD_PRESETS: LowerThirdPreset[] = [
+  {
+    id: 'lt-1',
+    title: 'Dr. H. Ahmad Fauzi, M.Kom',
+    subtitle: 'Keynote Speaker · Transformasi Digital 2026',
+    theme: 'indigo',
+  },
+  {
+    id: 'lt-2',
+    title: 'Nadia Kartika, S.E., M.M.',
+    subtitle: 'Master of Ceremony · Sesi Pembukaan',
+    theme: 'gold',
+  },
+  {
+    id: 'lt-3',
+    title: 'Panel Diskusi & Tanya Jawab',
+    subtitle: 'Silakan angkat tangan atau pindai QR pertanyaan',
+    theme: 'emerald',
+  },
+];
 
 const DEFAULT_STAGE_OVERLAY: StageOverlayState = {
   showClock: false,
@@ -87,6 +122,7 @@ const DEFAULT_STAGE_OVERLAY: StageOverlayState = {
   tickerText: 'Selamat datang di acara kami · Harap menonaktifkan nada dering ponsel selama sesi berlangsung.',
   tickerSpeedSec: 28,
   screenBlank: 'none',
+  lowerThird: DEFAULT_LOWER_THIRD,
 };
 
 const DEFAULT_RUNDOWN_CUES: RundownCue[] = [
@@ -436,11 +472,18 @@ interface StudioContextValue {
   reorderRundownCue: (id: string, dir: 'up' | 'down') => void;
   launchRundownCue: (id: string, opts?: { openPresentation?: boolean; startTimer?: boolean }) => Promise<void>;
 
-  // Stage Live Overlays (Timer, Clock, Ticker, Blank Screen)
+  // Stage Live Overlays (Timer, Clock, Ticker, Blank Screen, Lower Third) & Soundboard SFX
   stageOverlay: StageOverlayState;
   updateStageOverlay: (updates: Partial<StageOverlayState>) => void;
   setStageTimer: (durationSec: number, label?: string, autoStart?: boolean) => void;
   resetStageTimer: () => void;
+  lowerThirdPresets: LowerThirdPreset[];
+  addLowerThirdPreset: (preset: Omit<LowerThirdPreset, 'id'>) => LowerThirdPreset;
+  deleteLowerThirdPreset: (id: string) => void;
+  applyLowerThirdPreset: (id: string, showNow?: boolean) => void;
+  sfxVolume: number;
+  setSfxVolume: (v: number) => void;
+  triggerSoundEffect: (id: SoundEffectId) => void;
 
   // Settings & Workspace Backup
   settings: StudioSettings;
@@ -517,12 +560,29 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
   const [activeCueId, setActiveCueId] = useState<string | null>(null);
 
-  const [stageOverlay, setStageOverlay] = useState<StageOverlayState>(() => ({
-    ...DEFAULT_STAGE_OVERLAY,
-    ...loadJson<Partial<StageOverlayState>>(STORAGE_KEYS.STAGE_OVERLAY, DEFAULT_STAGE_OVERLAY),
-    timerRunning: false,
-    screenBlank: 'none',
-  }));
+  const [stageOverlay, setStageOverlay] = useState<StageOverlayState>(() => {
+    const saved = loadJson<Partial<StageOverlayState>>(STORAGE_KEYS.STAGE_OVERLAY, DEFAULT_STAGE_OVERLAY);
+    return {
+      ...DEFAULT_STAGE_OVERLAY,
+      ...saved,
+      lowerThird: {
+        ...DEFAULT_LOWER_THIRD,
+        ...(saved.lowerThird || {}),
+      },
+      timerRunning: false,
+      screenBlank: 'none',
+    };
+  });
+
+  const [lowerThirdPresets, setLowerThirdPresets] = useState<LowerThirdPreset[]>(() => {
+    const saved = loadJson<LowerThirdPreset[]>(STORAGE_KEYS.LT_PRESETS, []);
+    return saved.length > 0 ? saved : DEFAULT_LOWER_THIRD_PRESETS;
+  });
+
+  const [sfxVolume, setSfxVolumeState] = useState<number>(() => {
+    const raw = loadJson<number>(STORAGE_KEYS.SFX_VOLUME, 0.85);
+    return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0.05, Math.min(1, raw)) : 0.85;
+  });
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
@@ -600,6 +660,12 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       JSON.stringify({ ...stageOverlay, timerRunning: false, screenBlank: 'none' })
     );
   }, [stageOverlay]);
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.LT_PRESETS, JSON.stringify(lowerThirdPresets));
+  }, [lowerThirdPresets]);
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.SFX_VOLUME, JSON.stringify(sfxVolume));
+  }, [sfxVolume]);
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
     const isDark = (settings.theme ?? 'dark') === 'dark';
@@ -1702,6 +1768,56 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }));
   }, []);
 
+  const addLowerThirdPreset = useCallback(
+    (preset: Omit<LowerThirdPreset, 'id'>) => {
+      const created: LowerThirdPreset = {
+        id: `lt_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        title: preset.title.trim() || 'Nama Pembicara',
+        subtitle: preset.subtitle.trim() || 'Jabatan / Sesi Acara',
+        theme: (['indigo', 'gold', 'emerald', 'slate'].includes(preset.theme)
+          ? preset.theme
+          : 'indigo') as LowerThirdTheme,
+      };
+      setLowerThirdPresets((prev) => [created, ...prev]);
+      notify(`Preset Lower Third "${created.title}" disimpan.`, 'success');
+      return created;
+    },
+    [notify]
+  );
+
+  const deleteLowerThirdPreset = useCallback((id: string) => {
+    setLowerThirdPresets((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
+  const applyLowerThirdPreset = useCallback(
+    (id: string, showNow = true) => {
+      const target = lowerThirdPresets.find((p) => p.id === id);
+      if (!target) return;
+      setStageOverlay((prev) => ({
+        ...prev,
+        lowerThird: {
+          ...prev.lowerThird,
+          title: target.title,
+          subtitle: target.subtitle,
+          theme: target.theme,
+          visible: showNow ? true : prev.lowerThird.visible,
+        },
+      }));
+    },
+    [lowerThirdPresets]
+  );
+
+  const setSfxVolume = useCallback((v: number) => {
+    setSfxVolumeState(Math.max(0.05, Math.min(1, v)));
+  }, []);
+
+  const triggerSoundEffect = useCallback(
+    (id: SoundEffectId) => {
+      playSoundEffect(id, sfxVolume);
+    },
+    [sfxVolume]
+  );
+
   const addRundownCue = useCallback((cue: Omit<RundownCue, 'id'>) => {
     const created: RundownCue = {
       ...cue,
@@ -1897,11 +2013,12 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       musicPlaylists,
       youtubeItems,
       materialItems,
+      lowerThirdPresets,
       settings,
       stageOverlay: { ...stageOverlay, timerRunning: false, screenBlank: 'none' },
     };
     return JSON.stringify(payload, null, 2);
-  }, [projects, rundownCues, musicPlaylists, youtubeItems, materialItems, settings, stageOverlay]);
+  }, [projects, rundownCues, musicPlaylists, youtubeItems, materialItems, lowerThirdPresets, settings, stageOverlay]);
 
   const importWorkspaceBackup = useCallback(
     (jsonText: string): boolean => {
@@ -1933,13 +2050,21 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (Array.isArray(parsed.materialItems)) {
           setMaterialItems(parsed.materialItems as MaterialItem[]);
         }
+        if (Array.isArray(parsed.lowerThirdPresets) && parsed.lowerThirdPresets.length > 0) {
+          setLowerThirdPresets(parsed.lowerThirdPresets as LowerThirdPreset[]);
+        }
         if (parsed.settings && typeof parsed.settings === 'object') {
           setSettings((prev) => ({ ...prev, ...(parsed.settings as Partial<StudioSettings>) }));
         }
         if (parsed.stageOverlay && typeof parsed.stageOverlay === 'object') {
+          const importedOverlay = parsed.stageOverlay as Partial<StageOverlayState>;
           setStageOverlay((prev) => ({
             ...prev,
-            ...(parsed.stageOverlay as Partial<StageOverlayState>),
+            ...importedOverlay,
+            lowerThird: {
+              ...DEFAULT_LOWER_THIRD,
+              ...(importedOverlay.lowerThird || {}),
+            },
             timerRunning: false,
             screenBlank: 'none',
           }));
@@ -2072,6 +2197,13 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     updateStageOverlay,
     setStageTimer,
     resetStageTimer,
+    lowerThirdPresets,
+    addLowerThirdPreset,
+    deleteLowerThirdPreset,
+    applyLowerThirdPreset,
+    sfxVolume,
+    setSfxVolume,
+    triggerSoundEffect,
     settings,
     updateSettings,
     exportWorkspaceBackup,

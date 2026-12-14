@@ -177,7 +177,12 @@ function renderElement(
     ctx.textAlign = align;
     const textX = align === 'left' ? -w / 2 : align === 'right' ? w / 2 : 0;
 
-    const rawText = el.text || '';
+    let rawText = el.text || '';
+    if (el.textTransform === 'uppercase') {
+      rawText = rawText.toUpperCase();
+    } else if (el.textTransform === 'capitalize') {
+      rawText = rawText.replace(/\b\p{L}/gu, (ch) => ch.toUpperCase());
+    }
     const displayText =
       revealRatio < 1 ? rawText.slice(0, Math.max(1, Math.round(rawText.length * revealRatio))) : rawText;
 
@@ -202,7 +207,7 @@ function renderElement(
       if (currentLine) lines.push(currentLine);
     }
 
-    const lineHeight = fontSize * 1.22;
+    const lineHeight = fontSize * (el.lineHeight || 1.22);
     const totalH = lines.length * lineHeight;
     const startY = -totalH / 2 + lineHeight / 2;
 

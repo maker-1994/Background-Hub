@@ -1,5 +1,6 @@
 export type MenuKey =
   | 'dashboard'
+  | 'stage'
   | 'designer'
   | 'templates'
   | 'animations'
@@ -138,6 +139,8 @@ export interface CanvasElement {
   color?: string;
   textAlign?: 'left' | 'center' | 'right';
   letterSpacing?: number;
+  lineHeight?: number;
+  textTransform?: 'none' | 'uppercase' | 'capitalize';
   textShadow?: boolean;
   textEffect?: TextVisualEffect;
   textEffectColor?: string;
@@ -324,6 +327,23 @@ export interface RundownCue {
   completed?: boolean;
 }
 
+export type LowerThirdTheme = 'indigo' | 'gold' | 'emerald' | 'slate';
+
+export interface LowerThirdConfig {
+  visible: boolean;
+  title: string;
+  subtitle: string;
+  theme: LowerThirdTheme;
+  position: 'left' | 'center';
+}
+
+export interface LowerThirdPreset {
+  id: string;
+  title: string;
+  subtitle: string;
+  theme: LowerThirdTheme;
+}
+
 export interface StageOverlayState {
   showClock: boolean;
   showTimer: boolean;
@@ -336,6 +356,7 @@ export interface StageOverlayState {
   tickerText: string;
   tickerSpeedSec: number;
   screenBlank: 'none' | 'black' | 'white';
+  lowerThird: LowerThirdConfig;
 }
 
 export interface CustomFolder {

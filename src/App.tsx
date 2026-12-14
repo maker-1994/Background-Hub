@@ -27,6 +27,7 @@ import {
   PanelLeftOpen,
   Pause,
   Play,
+  Radio,
   Search,
   Settings,
   Share2,
@@ -51,6 +52,7 @@ import { MusicPlayerView } from './views/MusicPlayerView';
 import { OrnamentsView } from './views/OrnamentsView';
 import { RundownView } from './views/RundownView';
 import { SettingsView } from './views/SettingsView';
+import { StageConsoleView } from './views/StageConsoleView';
 import { TemplateLibraryView } from './views/TemplateLibraryView';
 import { VideoPlayerView } from './views/VideoPlayerView';
 
@@ -80,6 +82,7 @@ const NAV_GROUPS: NavGroupDef[] = [
   {
     title: 'Panggung & Media',
     items: [
+      { key: 'stage', label: 'Stage Console', subtitle: 'Kontrol live, soundboard & lower third', icon: Radio },
       { key: 'music', label: 'Music Player', subtitle: 'Audio & playlist acara', icon: Music },
       { key: 'video', label: 'Video Player', subtitle: 'Video lokal & YouTube', icon: Film },
       { key: 'materials', label: 'Materi Presentasi', subtitle: 'PDF, Word, Excel & PPT', icon: FileText },
@@ -234,6 +237,8 @@ const StudioShell: React.FC = () => {
     switch (activeMenu) {
       case 'dashboard':
         return <DashboardView />;
+      case 'stage':
+        return <StageConsoleView />;
       case 'designer':
         return <BackgroundDesignerView />;
       case 'templates':

@@ -475,6 +475,21 @@
   animation-iteration-count: infinite;
 }
 
+@keyframes stage-lower-third-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.stage-lower-third-enter {
+  animation: stage-lower-third-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Periodic Dual-Axis 3D Flip Animation (Horizontal -> Rest -> Vertical -> Rest) */
 @keyframes footer-credit-flip {
   0%, 30% {
@@ -530,7 +545,8 @@
   .studio-view-enter,
   .eq-bar,
   .footer-credit-flip,
-  .es-text-anim {
+  .es-text-anim,
+  .stage-lower-third-enter {
     animation: none;
   }
   .stage-ticker-track {

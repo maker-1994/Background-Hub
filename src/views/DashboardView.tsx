@@ -12,6 +12,7 @@ import {
   Music,
   Play,
   Plus,
+  Radio,
   Share2,
   Sparkles,
   Upload,
@@ -137,6 +138,15 @@ export const DashboardView: React.FC = () => {
         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200/75 pt-4 text-xs font-medium text-slate-600 dark:border-slate-800/75 dark:text-slate-400">
           <button
             type="button"
+            onClick={() => setActiveMenu('stage')}
+            className="inline-flex items-center gap-1.5 text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
+          >
+            <Radio className="h-3.5 w-3.5" />
+            Stage Console & Soundboard
+          </button>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+          <button
+            type="button"
             onClick={() => setActiveMenu('templates')}
             className="inline-flex items-center gap-1.5 hover:text-indigo-600 dark:hover:text-indigo-300"
           >
@@ -239,6 +249,14 @@ export const DashboardView: React.FC = () => {
             icon: FileText,
             accent: 'text-amber-600 dark:text-amber-400',
             target: 'materials' as const,
+          },
+          {
+            label: 'Stage Console',
+            value: 'Live',
+            sub: 'SFX & Lower Third',
+            icon: Radio,
+            accent: 'text-emerald-600 dark:text-emerald-400',
+            target: 'stage' as const,
           },
         ].map((metric) => {
           const Icon = metric.icon;

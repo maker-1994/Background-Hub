@@ -45,12 +45,28 @@ import { exportProjectAsImage, exportProjectAsVideo } from '../utils/canvasExpor
 const FONT_OPTIONS = [
   'Plus Jakarta Sans',
   'DM Sans',
+  'Outfit',
+  'Oswald',
   'Playfair Display',
+  'Lora',
   'Cormorant Garamond',
   'Cinzel',
   'JetBrains Mono',
   'Georgia',
   'Arial',
+];
+
+const STAGE_COLOR_PRESETS: Array<{
+  label: string;
+  angle: number;
+  stops: [string, string, string];
+}> = [
+  { label: 'Royal Indigo', angle: 135, stops: ['#0b1120', '#1e1b4b', '#312e81'] },
+  { label: 'Emerald Summit', angle: 135, stops: ['#042f2e', '#064e3b', '#0f766e'] },
+  { label: 'Midnight Gold', angle: 145, stops: ['#111111', '#292014', '#78350f'] },
+  { label: 'Crimson Keynote', angle: 130, stops: ['#170910', '#4c0519', '#881337'] },
+  { label: 'Oceanic Tech', angle: 120, stops: ['#090d16', '#0c4a6e', '#1d4ed8'] },
+  { label: 'Obsidian Clean', angle: 160, stops: ['#09090b', '#18181b', '#27272a'] },
 ];
 
 const BUILTIN_IMAGES = [
@@ -827,6 +843,44 @@ export const BackgroundDesignerView: React.FC = () => {
                           </div>
                         ))}
                       </div>
+
+                      <div className="pt-1">
+                        <span className="mb-1.5 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                          Palet Panggung Siap Pakai
+                        </span>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {STAGE_COLOR_PRESETS.map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() =>
+                                updateActiveProject((p) => ({
+                                  ...p,
+                                  background: {
+                                    ...p.background,
+                                    type: 'gradient',
+                                    gradientType: 'linear',
+                                    gradientAngle: preset.angle,
+                                    gradientStops: preset.stops,
+                                  },
+                                }))
+                              }
+                              title={preset.label}
+                              className="group overflow-hidden rounded-lg border border-slate-200 text-left hover:border-indigo-400 dark:border-slate-800"
+                            >
+                              <div
+                                className="h-5 w-full"
+                                style={{
+                                  background: `linear-gradient(${preset.angle}deg, ${preset.stops.join(', ')})`,
+                                }}
+                              />
+                              <span className="block truncate bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-950 dark:text-slate-300">
+                                {preset.label}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   )}
 
@@ -1383,6 +1437,57 @@ export const BackgroundDesignerView: React.FC = () => {
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
+                        <span>Tinggi Baris</span>
+                        <span className="font-mono-tabular">
+                          {(selectedElement.lineHeight || 1.2).toFixed(2)}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.9}
+                        max={2}
+                        step={0.05}
+                        value={selectedElement.lineHeight || 1.2}
+                        onChange={(e) =>
+                          handleElementChange(
+                            selectedElement.id,
+                            { lineHeight: Number(e.target.value) },
+                            false
+                          )
+                        }
+                        className="mt-2 w-full accent-indigo-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-600 dark:text-slate-400">Huruf</label>
+                      <div className="mt-1 grid grid-cols-3 gap-1">
+                        {(
+                          [
+                            ['none', 'Aa'],
+                            ['uppercase', 'AA'],
+                            ['capitalize', 'Ab'],
+                          ] as const
+                        ).map(([mode, label]) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => handleElementChange(selectedElement.id, { textTransform: mode })}
+                            className={`rounded py-1 text-[11px] font-medium ${
+                              (selectedElement.textTransform || 'none') === mode
+                                ? 'bg-indigo-600 text-white'
+                                : 'border border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
                   <label className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300">
                     <span>Bayangan Teks (Shadow)</span>
                     <input
@@ -1681,30 +1786,71 @@ export const BackgroundDesignerView: React.FC = () => {
                 </div>
               )}
 
-              {/* Quick Center Alignment */}
-              <div className="grid grid-cols-2 gap-1.5 border-t border-slate-200 pt-3 dark:border-slate-800/80">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleElementChange(selectedElement.id, {
-                      x: Number((50 - selectedElement.width / 2).toFixed(2)),
-                    })
-                  }
-                  className="rounded border border-slate-200 bg-slate-50 py-1.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  Tengah Horizontal
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleElementChange(selectedElement.id, {
-                      y: Number((50 - selectedElement.height / 2).toFixed(2)),
-                    })
-                  }
-                  className="rounded border border-slate-200 bg-slate-50 py-1.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  Tengah Vertikal
-                </button>
+              {/* 6-Way Quick Canvas Alignment */}
+              <div className="space-y-1.5 border-t border-slate-200 pt-3 dark:border-slate-800/80">
+                <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Perataan Terhadap Kanvas
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleElementChange(selectedElement.id, { x: 4 })}
+                    className="rounded border border-slate-200 bg-slate-50 py-1.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    Rata Kiri
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleElementChange(selectedElement.id, {
+                        x: Number((50 - selectedElement.width / 2).toFixed(2)),
+                      })
+                    }
+                    className="rounded border border-slate-200 bg-slate-50 py-1.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    Tengah H
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleElementChange(selectedElement.id, {
+                        x: Number((96 - selectedElement.width).toFixed(2)),
+                      })
+                    }
+                    className="rounded border border-slate-200 bg-slate-50 py-1.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    Rata Kanan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleElementChange(selectedElement.id, { y: 5 })}
+                    className="rounded border border-slate-200 bg-slate-50 py-1.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    Rata Atas
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleElementChange(selectedElement.id, {
+                        y: Number((50 - selectedElement.height / 2).toFixed(2)),
+                      })
+                    }
+                    className="rounded border border-slate-200 bg-slate-50 py-1.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    Tengah V
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleElementChange(selectedElement.id, {
+                        y: Number((95 - selectedElement.height).toFixed(2)),
+                      })
+                    }
+                    className="rounded border border-slate-200 bg-slate-50 py-1.5 text-[11px] text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    Rata Bawah
+                  </button>
+                </div>
               </div>
 
               {/* Position, Size, Rotation, Opacity */}

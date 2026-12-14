@@ -25,11 +25,36 @@ import {
   VolumeX,
   X,
   Youtube,
+  Zap,
 } from 'lucide-react';
 import { useStudio } from '../context/StudioContext';
-import type { PresentationStageMode } from '../types/studio';
+import type { LowerThirdTheme, PresentationStageMode } from '../types/studio';
+import { SOUNDBOARD_PRESETS } from '../utils/soundboard';
 import { DesignStage } from './DesignStage';
 import { MaterialStage } from './MaterialStage';
+
+const LT_THEME_CLASSES: Record<LowerThirdTheme, { surface: string; bar: string; sub: string }> = {
+  indigo: {
+    surface: 'border-indigo-400/45 bg-slate-950/90 text-white',
+    bar: 'bg-indigo-500',
+    sub: 'text-indigo-200',
+  },
+  gold: {
+    surface: 'border-amber-400/45 bg-[#17120c]/92 text-amber-50',
+    bar: 'bg-amber-400',
+    sub: 'text-amber-200/90',
+  },
+  emerald: {
+    surface: 'border-emerald-400/40 bg-[#071915]/92 text-emerald-50',
+    bar: 'bg-emerald-400',
+    sub: 'text-emerald-200',
+  },
+  slate: {
+    surface: 'border-white/25 bg-slate-900/92 text-white',
+    bar: 'bg-slate-200',
+    sub: 'text-slate-300',
+  },
+};
 
 function formatCountdown(totalSec: number): string {
   const safe = Math.max(0, Math.floor(totalSec));
@@ -83,6 +108,9 @@ export const PresentationOverlay: React.FC = () => {
     updateStageOverlay,
     setStageTimer,
     resetStageTimer,
+    lowerThirdPresets,
+    applyLowerThirdPreset,
+    triggerSoundEffect,
     settings,
   } = useStudio();
 
@@ -428,6 +456,41 @@ export const PresentationOverlay: React.FC = () => {
           )
         )}
 
+        {/* LIVE STAGE OVERLAY: Lower Third Speaker / Session Banner */}
+        {stageOverlay.lowerThird?.visible &&
+          (stageOverlay.lowerThird.title.trim() || stageOverlay.lowerThird.subtitle.trim()) &&
+          stageOverlay.screenBlank === 'none' && (() => {
+            const lt = stageOverlay.lowerThird;
+            const style = LT_THEME_CLASSES[lt.theme] || LT_THEME_CLASSES.indigo;
+            return (
+              <div
+                className={`pointer-events-none fixed z-30 max-w-[88vw] ${
+                  stageOverlay.showTicker ? 'bottom-14' : 'bottom-7'
+                } ${
+                  lt.position === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-6 sm:left-10'
+                }`}
+              >
+                <div
+                  className={`stage-lower-third-enter flex items-stretch overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-lg ${style.surface}`}
+                >
+                  <div className={`w-2 shrink-0 ${style.bar}`} />
+                  <div className="px-5 py-3">
+                    {lt.title.trim() && (
+                      <p className="font-display text-lg font-bold leading-snug sm:text-2xl">
+                        {lt.title}
+                      </p>
+                    )}
+                    {lt.subtitle.trim() && (
+                      <p className={`mt-0.5 text-xs font-medium sm:text-sm ${style.sub}`}>
+                        {lt.subtitle}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
         {/* LIVE STAGE OVERLAY: Running Text Ticker */}
         {stageOverlay.showTicker && stageOverlay.tickerText.trim() && stageOverlay.screenBlank === 'none' && (
           <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 overflow-hidden border-t border-white/15 bg-black/75 py-2.5 text-white backdrop-blur-md">
@@ -649,6 +712,69 @@ export const PresentationOverlay: React.FC = () => {
               <p className="text-[10px] text-slate-400">
                 Shortcut: B Blackout · W Whiteout · T Timer · H Bersih · [ ] Ganti Desain · F Fullscreen
               </p>
+            </div>
+          </div>
+
+          {/* Lower Third & Quick Soundboard Strip */}
+          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-slate-800 pt-3 md:grid-cols-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-indigo-300">
+                <input
+                  type="checkbox"
+                  checked={Boolean(stageOverlay.lowerThird?.visible)}
+                  onChange={(e) =>
+                    updateStageOverlay({
+                      lowerThird: { ...stageOverlay.lowerThird, visible: e.target.checked },
+                    })
+                  }
+                  className="accent-indigo-500"
+                />
+                Lower Third:
+              </label>
+              <input
+                type="text"
+                value={stageOverlay.lowerThird?.title || ''}
+                onChange={(e) =>
+                  updateStageOverlay({
+                    lowerThird: { ...stageOverlay.lowerThird, title: e.target.value },
+                  })
+                }
+                placeholder="Nama pembicara..."
+                className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-100"
+              />
+              {lowerThirdPresets.length > 0 && (
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) applyLowerThirdPreset(e.target.value, true);
+                  }}
+                  className="max-w-[140px] rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
+                >
+                  <option value="">Preset...</option>
+                  {lowerThirdPresets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
+                <Zap className="h-3.5 w-3.5" />
+                SFX:
+              </span>
+              {SOUNDBOARD_PRESETS.slice(0, 5).map((pad) => (
+                <button
+                  key={pad.id}
+                  type="button"
+                  onClick={() => triggerSoundEffect(pad.id)}
+                  className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200 hover:border-indigo-500 hover:bg-slate-800"
+                >
+                  {pad.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>
