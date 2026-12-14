@@ -37,7 +37,6 @@ export const DesignStage: React.FC<DesignStageProps> = ({
     if (project.background.type === 'image') {
       void resolveMediaUrl({
         url: project.background.imageUrl,
-        driveId: project.background.imageDriveId,
         localId: project.background.imageLocalId,
       }).then((u) => {
         if (active) setResolvedBgUrl(u);
@@ -51,7 +50,6 @@ export const DesignStage: React.FC<DesignStageProps> = ({
   }, [
     project.background.type,
     project.background.imageUrl,
-    project.background.imageDriveId,
     project.background.imageLocalId,
     resolveMediaUrl,
   ]);
@@ -63,7 +61,6 @@ export const DesignStage: React.FC<DesignStageProps> = ({
       imgElements.map(async (el) => {
         const url = await resolveMediaUrl({
           url: el.src,
-          driveId: el.driveId,
           localId: el.localId,
         });
         return [el.id, url] as const;
@@ -271,28 +268,127 @@ export const DesignStage: React.FC<DesignStageProps> = ({
                   : ''
               }`}
             >
-              {el.type === 'text' && (
-                <div
-                  className="flex h-full w-full items-center overflow-hidden px-1 leading-tight"
-                  style={{
-                    fontFamily: `"${el.fontFamily || 'Plus Jakarta Sans'}", sans-serif`,
-                    fontSize: `clamp(5px, ${((el.fontSize || 48) / (project.width || 1920)) * 100}cqw, 240px)`,
-                    fontWeight: el.fontWeight || '600',
-                    color: el.color || '#f8fafc',
-                    textAlign: el.textAlign || 'center',
-                    justifyContent:
-                      el.textAlign === 'left'
-                        ? 'flex-start'
-                        : el.textAlign === 'right'
-                        ? 'flex-end'
-                        : 'center',
-                    letterSpacing: `${((el.letterSpacing || 0) / (project.width || 1920)) * 100}cqw`,
-                    textShadow: el.textShadow ? '0 0.25cqw 1cqw rgba(0,0,0,0.65)' : 'none',
-                  }}
-                >
-                  <span className="w-full whitespace-pre-line break-words">{el.text}</span>
-                </div>
-              )}
+              {el.type === 'text' && (() => {
+                const eff = el.textEffect || 'none';
+                const effColor = el.textEffectColor || '#38bdf8';
+                const effInt = el.textEffectIntensity ?? 1;
+                const animType = el.textAnimation || 'none';
+                const animSpeed = Math.max(0.4, Math.min(2.5, el.textAnimationSpeed ?? 1));
+                const animDelay = Math.max(0, Math.min(5, el.textAnimationDelay ?? 0));
+                const isEntrance =
+                  animType === 'fade-up' ||
+                  animType === 'fade-down' ||
+                  animType === 'zoom-in' ||
+                  animType === 'typewriter' ||
+                  animType === 'tracking-expand' ||
+                  animType === 'slide-left' ||
+                  animType === 'slide-right';
+                const loopAnim = el.textAnimationLoop !== undefined ? el.textAnimationLoop : !isEntrance;
+                const baseDur = isEntrance ? 1.1 : animType === 'shimmer' ? 3.2 : 2.8;
+                const computedDur = `${(baseDur / animSpeed).toFixed(2)}s`;
+
+                let textShadowVal = el.textShadow ? '0 0.25cqw 1cqw rgba(0,0,0,0.65)' : 'none';
+                let backgroundImageVal: string | undefined;
+                let colorVal = el.color || '#f8fafc';
+                let strokeStyle: string | undefined;
+                let boxClass = '';
+                const boxStyle: React.CSSProperties = {};
+
+                if (eff === 'neon-glow') {
+                  const spread = (0.9 * effInt).toFixed(2);
+                  const outer = (2.1 * effInt).toFixed(2);
+                  textShadowVal = `0 0 ${spread}cqw ${effColor}, 0 0 ${outer}cqw ${effColor}, 0 0 ${(3.2 * effInt).toFixed(2)}cqw ${effColor}`;
+                } else if (eff === 'soft-bloom') {
+                  textShadowVal = `0 0 ${(1.6 * effInt).toFixed(2)}cqw ${effColor}, 0 0.3cqw 1cqw rgba(0,0,0,0.5)`;
+                } else if (eff === 'outline') {
+                  strokeStyle = `clamp(0.8px, ${(0.14 * effInt).toFixed(3)}cqw, 4px) ${effColor}`;
+                } else if (eff === 'shadow-3d') {
+                  const s = 0.08 * effInt;
+                  textShadowVal = [1, 2, 3, 4, 5]
+                    .map((n) => `${(s * n).toFixed(2)}cqw ${(s * n).toFixed(2)}cqw 0 ${effColor}`)
+                    .join(', ') + (el.textShadow ? ', 0 0.6cqw 1.4cqw rgba(0,0,0,0.6)' : '');
+                } else if (eff === 'retro-split') {
+                  const o = (0.18 * effInt).toFixed(2);
+                  textShadowVal = `-${o}cqw -${(0.08 * effInt).toFixed(2)}cqw 0 #22d3ee, ${o}cqw ${(0.08 * effInt).toFixed(2)}cqw 0 ${effColor}`;
+                } else if (eff === 'gradient-gold') {
+                  backgroundImageVal = 'linear-gradient(125deg, #fef08a 0%, #f59e0b 35%, #fffbeb 52%, #d97706 78%, #fde047 100%)';
+                } else if (eff === 'gradient-sunset') {
+                  backgroundImageVal = `linear-gradient(125deg, #fde047 0%, #fb7185 45%, ${effColor} 100%)`;
+                } else if (eff === 'gradient-cyber') {
+                  backgroundImageVal = `linear-gradient(125deg, #22d3ee 0%, #818cf8 50%, ${effColor} 100%)`;
+                } else if (eff === 'gradient-royal') {
+                  backgroundImageVal = `linear-gradient(125deg, #e0e7ff 0%, #a5b4fc 36%, ${effColor} 72%, #c7d2fe 100%)`;
+                } else if (eff === 'metallic') {
+                  backgroundImageVal = 'linear-gradient(180deg, #ffffff 0%, #cbd5e1 44%, #64748b 52%, #e2e8f0 84%, #94a3b8 100%)';
+                } else if (eff === 'glass-badge') {
+                  boxClass = 'rounded-2xl border border-white/25 bg-slate-950/45 backdrop-blur-md px-[1.1cqw] py-[0.45cqw] shadow-lg';
+                  boxStyle.borderColor = `${effColor}55`;
+                } else if (eff === 'solid-badge') {
+                  boxClass = 'rounded-xl px-[1.2cqw] py-[0.5cqw] shadow-lg';
+                  boxStyle.backgroundColor = effColor;
+                }
+
+                if (animType === 'shimmer' && !backgroundImageVal) {
+                  backgroundImageVal = `linear-gradient(110deg, ${colorVal} 0%, ${colorVal} 38%, #ffffff 50%, ${colorVal} 62%, ${colorVal} 100%)`;
+                }
+
+                const usesBgClip = Boolean(backgroundImageVal);
+                if (usesBgClip) {
+                  colorVal = 'transparent';
+                }
+
+                const animClass =
+                  animType !== 'none' ? `es-text-anim es-text-${animType}` : '';
+
+                const animVars: React.CSSProperties =
+                  animType !== 'none'
+                    ? ({
+                        '--es-txt-dur': computedDur,
+                        '--es-txt-delay': `${animDelay}s`,
+                        '--es-txt-iter': loopAnim ? 'infinite' : '1',
+                      } as React.CSSProperties)
+                    : {};
+
+                return (
+                  <div
+                    className={`flex h-full w-full items-center overflow-visible px-1 leading-tight ${animClass}`}
+                    style={{
+                      ...animVars,
+                      fontFamily: `"${el.fontFamily || 'Plus Jakarta Sans'}", sans-serif`,
+                      fontSize: `clamp(5px, ${((el.fontSize || 48) / (project.width || 1920)) * 100}cqw, 240px)`,
+                      fontWeight: el.fontWeight || '600',
+                      textAlign: el.textAlign || 'center',
+                      justifyContent:
+                        el.textAlign === 'left'
+                          ? 'flex-start'
+                          : el.textAlign === 'right'
+                          ? 'flex-end'
+                          : 'center',
+                      letterSpacing: `${((el.letterSpacing || 0) / (project.width || 1920)) * 100}cqw`,
+                    }}
+                  >
+                    <span
+                      className={`whitespace-pre-line break-words ${boxClass ? 'inline-block max-w-full ' + boxClass : 'w-full'}`}
+                      style={{
+                        ...boxStyle,
+                        color: colorVal,
+                        textShadow: usesBgClip ? undefined : textShadowVal,
+                        WebkitTextStroke: strokeStyle,
+                        backgroundImage: backgroundImageVal,
+                        backgroundSize: animType === 'shimmer' ? '220% 100%' : backgroundImageVal ? '100% 100%' : undefined,
+                        WebkitBackgroundClip: usesBgClip ? 'text' : undefined,
+                        backgroundClip: usesBgClip ? 'text' : undefined,
+                        filter:
+                          usesBgClip && el.textShadow
+                            ? 'drop-shadow(0 0.25cqw 0.8cqw rgba(0,0,0,0.65))'
+                            : undefined,
+                      }}
+                    >
+                      {el.text}
+                    </span>
+                  </div>
+                );
+              })()}
 
               {el.type === 'image' && resolvedElementUrls[el.id] && (
                 <img

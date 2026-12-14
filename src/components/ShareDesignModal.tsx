@@ -390,7 +390,7 @@ export const ShareDesignModal: React.FC<ShareDesignModalProps> = ({ project, onC
               <div className="flex items-start gap-2.5 rounded-xl border border-red-300/80 bg-red-50/90 p-3 text-[11px] leading-relaxed text-red-900 dark:border-red-500/30 dark:bg-red-950/25 dark:text-red-200">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
                 <p>
-                  {failedCount} aset tidak ditemukan di penyimpanan lokal perangkat ini (mungkin sudah dihapus atau hanya ada di Google Drive saat offline).
+                  {failedCount} aset tidak ditemukan di penyimpanan lokal perangkat ini (mungkin sudah dihapus dari browser).
                 </p>
               </div>
             )}

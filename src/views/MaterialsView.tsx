@@ -412,7 +412,7 @@ export const MaterialsView: React.FC = () => {
                             <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
                               {getMaterialKindLabel(item.kind)}
                               {item.size > 0 ? ` · ${formatBytes(item.size)}` : ''}
-                              {item.driveId ? ' · Drive' : item.kind === 'link' ? ' · Embed' : ' · Lokal'}
+                              {item.kind === 'link' ? ' · Embed' : ' · Lokal'}
                             </p>
                           </button>
                         )}

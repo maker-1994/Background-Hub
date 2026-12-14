@@ -5,6 +5,7 @@ import type {
   DesignCategoryGroup,
   DesignProject,
 } from '../types/studio';
+import { EXTRA_TEMPLATES } from './templatesExtra';
 
 export interface TemplateDefinition {
   id: string;
@@ -616,6 +617,7 @@ function makeDualRingCeremonialElements(
 }
 
 export const TEMPLATE_LIBRARY: TemplateDefinition[] = [
+  ...EXTRA_TEMPLATES,
   // ACARA FORMAL
   {
     id: 'tpl-seminar-nasional',

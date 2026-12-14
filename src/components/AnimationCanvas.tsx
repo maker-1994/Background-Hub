@@ -295,6 +295,388 @@ export function drawAnimationFrame(
       break;
     }
 
+    case 'aurora-curtains': {
+      const ribbons = 4;
+      for (let r = 0; r < ribbons; r++) {
+        const yBase = height * (0.18 + r * 0.14);
+        const hBand = height * (0.28 + r * 0.05) * config.objectSize;
+        ctx.beginPath();
+        ctx.moveTo(0, yBase);
+        for (let x = 0; x <= width; x += Math.max(16, width / 48)) {
+          const wave =
+            Math.sin((x / width) * Math.PI * 2.5 + t * (0.65 + r * 0.15) + r * 1.4) *
+            45 *
+            config.intensity *
+            scaleFactor;
+          ctx.lineTo(x, yBase + wave);
+        }
+        ctx.lineTo(width, yBase + hBand);
+        ctx.lineTo(0, yBase + hBand);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, yBase - 30 * scaleFactor, 0, yBase + hBand);
+        const tint = r % 2 === 0 ? baseColor : '#34d399';
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(0.35, hexToRgba(tint, 0.24 * config.intensity));
+        grad.addColorStop(0.7, hexToRgba('#a78bfa', 0.12 * config.intensity));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'bokeh-lights': {
+      const bokehCount = Math.min(36, Math.max(12, Math.floor(count * 0.45)));
+      for (let i = 0; i < bokehCount; i++) {
+        const p = pool[i];
+        const px =
+          (((p.x / 1280) * width + t * 18 * (dirX || (i % 2 === 0 ? 0.4 : -0.3))) % width + width) %
+          width;
+        const py =
+          (((p.y / 720) * height + t * 22 * (dirY || -0.35) + Math.sin(t * 0.7 + p.phase) * 18) %
+            height +
+            height) %
+          height;
+        const radius = (22 + (i % 5) * 16) * config.objectSize * scaleFactor;
+        const pulse = 0.55 + 0.45 * Math.sin(t * 1.2 + p.phase);
+        const col = i % 3 === 0 ? baseColor : i % 3 === 1 ? '#fde68a' : '#7dd3fc';
+        const grad = ctx.createRadialGradient(px, py, radius * 0.1, px, py, radius);
+        grad.addColorStop(0, hexToRgba(col, 0.26 * pulse * config.intensity));
+        grad.addColorStop(0.72, hexToRgba(col, 0.14 * pulse * config.intensity));
+        grad.addColorStop(0.92, hexToRgba(col, 0.34 * pulse * config.intensity));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'starfield-warp': {
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const maxD = Math.hypot(cx, cy);
+      for (let i = 0; i < count; i++) {
+        const p = pool[i];
+        const angle = p.phase + (i * 0.618);
+        const prog = ((t * 0.42 * config.intensity + (i / count)) % 1 + 1) % 1;
+        const dist = Math.pow(prog, 1.8) * maxD;
+        const prevDist = Math.max(0, dist - (18 + prog * 46) * config.objectSize * scaleFactor);
+        const x1 = cx + Math.cos(angle) * prevDist;
+        const y1 = cy + Math.sin(angle) * prevDist;
+        const x2 = cx + Math.cos(angle) * dist;
+        const y2 = cy + Math.sin(angle) * dist;
+        ctx.strokeStyle = hexToRgba(i % 4 === 0 ? baseColor : '#f8fafc', Math.min(1, prog * 1.3));
+        ctx.lineWidth = (0.8 + prog * 2.2) * config.objectSize * scaleFactor;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+      break;
+    }
+
+    case 'laser-beams': {
+      const sources = [
+        { x: width * 0.12, y: 0 },
+        { x: width * 0.5, y: 0 },
+        { x: width * 0.88, y: 0 },
+      ];
+      const beamsPerSrc = 3;
+      const len = Math.hypot(width, height) * 1.2;
+      sources.forEach((src, sIdx) => {
+        for (let b = 0; b < beamsPerSrc; b++) {
+          const baseAng = Math.PI / 2 + (sIdx === 0 ? -0.35 : sIdx === 2 ? 0.35 : 0);
+          const sweep =
+            Math.sin(t * (1.2 + b * 0.35) + sIdx * 1.7 + b) * 0.55 * config.intensity;
+          const ang = baseAng + sweep;
+          const col = b % 2 === 0 ? baseColor : '#22d3ee';
+          ctx.strokeStyle = hexToRgba(col, 0.55 * config.intensity);
+          ctx.lineWidth = (2.2 + b) * config.objectSize * scaleFactor;
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 16 * config.intensity;
+          ctx.beginPath();
+          ctx.moveTo(src.x, src.y);
+          ctx.lineTo(src.x + Math.cos(ang) * len, src.y + Math.sin(ang) * len);
+          ctx.stroke();
+        }
+      });
+      ctx.shadowBlur = 0;
+      break;
+    }
+
+    case 'matrix-rain': {
+      const cols = Math.min(48, Math.max(16, Math.floor(count * 0.55)));
+      const colW = width / cols;
+      const fontSize = Math.max(11, Math.round(colW * 0.62 * config.objectSize));
+      ctx.font = `600 ${fontSize}px monospace`;
+      const glyphs = '0123456789ABCDEF★◇◈';
+      for (let c = 0; c < cols; c++) {
+        const p = pool[c];
+        const speedMult = 0.4 + (c % 5) * 0.16;
+        const headY =
+          ((t * height * 0.45 * speedMult * config.intensity + p.phase * 180) %
+            (height + fontSize * 10)) -
+          fontSize * 2;
+        const trailLen = 8;
+        for (let tr = 0; tr < trailLen; tr++) {
+          const gy = headY - tr * fontSize * 1.15;
+          if (gy < -fontSize || gy > height + fontSize) continue;
+          const alpha = (1 - tr / trailLen) * 0.85;
+          ctx.fillStyle = tr === 0 ? hexToRgba('#ffffff', alpha) : hexToRgba(baseColor, alpha);
+          const ch = glyphs[(c * 7 + tr + Math.floor(t * 6)) % glyphs.length];
+          ctx.fillText(ch, c * colW + colW * 0.2, gy);
+        }
+      }
+      break;
+    }
+
+    case 'cyber-grid': {
+      const horizonY = height * 0.44;
+      const gridH = height - horizonY;
+      ctx.strokeStyle = hexToRgba(baseColor, 0.45 * config.intensity);
+      ctx.lineWidth = 1.4 * scaleFactor;
+      const vLines = 18;
+      for (let i = -vLines; i <= vLines; i++) {
+        const topX = width * 0.5 + i * (width * 0.025);
+        const botX = width * 0.5 + i * (width * 0.11);
+        ctx.beginPath();
+        ctx.moveTo(topX, horizonY);
+        ctx.lineTo(botX, height);
+        ctx.stroke();
+      }
+      const hRows = 12;
+      for (let r = 0; r < hRows; r++) {
+        const prog = ((r / hRows + t * 0.35 * config.intensity) % 1 + 1) % 1;
+        const y = horizonY + Math.pow(prog, 2.1) * gridH;
+        ctx.strokeStyle = hexToRgba(baseColor, (0.18 + prog * 0.55) * config.intensity);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+      const glowLine = ctx.createLinearGradient(0, horizonY - 12 * scaleFactor, 0, horizonY + 18 * scaleFactor);
+      glowLine.addColorStop(0, 'rgba(0,0,0,0)');
+      glowLine.addColorStop(0.5, hexToRgba(baseColor, 0.55 * config.intensity));
+      glowLine.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glowLine;
+      ctx.fillRect(0, horizonY - 12 * scaleFactor, width, 30 * scaleFactor);
+      break;
+    }
+
+    case 'fireflies': {
+      const ffCount = Math.min(80, count);
+      for (let i = 0; i < ffCount; i++) {
+        const p = pool[i];
+        const px =
+          (((p.x / 1280) * width + Math.sin(t * 0.7 + p.phase) * 70 * config.intensity) % width +
+            width) %
+          width;
+        const py =
+          (((p.y / 720) * height + Math.cos(t * 0.55 + p.phase * 1.3) * 55 * config.intensity) %
+            height +
+            height) %
+          height;
+        const blink = Math.pow(0.5 + 0.5 * Math.sin(t * 2.4 + p.phase * 2), 2);
+        const r = (10 + (i % 3) * 5) * config.objectSize * scaleFactor;
+        const grad = ctx.createRadialGradient(px, py, 0, px, py, r);
+        grad.addColorStop(0, hexToRgba('#fef08a', blink * 0.95));
+        grad.addColorStop(0.35, hexToRgba(baseColor, blink * 0.55));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'golden-dust': {
+      for (let i = 0; i < count; i++) {
+        const p = pool[i];
+        const vyDir = dirY !== 0 ? dirY : -0.65;
+        const px =
+          (((p.x / 1280) * width + Math.sin(t * 0.9 + p.phase) * 42 * config.intensity + t * 24 * dirX) %
+            width +
+            width) %
+          width;
+        const py =
+          (((p.y / 720) * height + t * 38 * vyDir * (0.4 + (i % 4) * 0.15)) % height + height) %
+          height;
+        const shimmer = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.6 + p.phase));
+        const sz = (1.6 + (i % 4) * 1.1) * config.objectSize * scaleFactor;
+        ctx.fillStyle = hexToRgba(i % 3 === 0 ? '#fde047' : i % 3 === 1 ? '#fbbf24' : baseColor, shimmer);
+        ctx.beginPath();
+        ctx.arc(px, py, sz, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'prism-shards': {
+      const shardCount = Math.min(26, Math.max(8, Math.floor(count / 2)));
+      for (let i = 0; i < shardCount; i++) {
+        const p = pool[i];
+        const cx = ((p.x / 1280) * width + Math.sin(t * 0.35 + p.phase) * 40) % width;
+        const cy =
+          (((p.y / 720) * height + t * 28 * (dirY || -0.5)) % height + height) % height;
+        const r = (16 + (i % 4) * 10) * config.objectSize * scaleFactor;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(t * 0.45 * (i % 2 === 0 ? 1 : -1) + p.rot);
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r * 0.72, r * 0.35);
+        ctx.lineTo(-r * 0.55, r * 0.8);
+        ctx.closePath();
+        ctx.fillStyle = hexToRgba(i % 2 === 0 ? baseColor : '#a5f3fc', 0.14 * config.intensity);
+        ctx.fill();
+        ctx.strokeStyle = hexToRgba('#ffffff', 0.42 * config.intensity);
+        ctx.lineWidth = 1.2 * scaleFactor;
+        ctx.stroke();
+        ctx.restore();
+      }
+      break;
+    }
+
+    case 'ribbon-trails': {
+      const ribbons = 5;
+      for (let r = 0; r < ribbons; r++) {
+        ctx.beginPath();
+        const yOff = height * (0.2 + r * 0.15);
+        for (let x = 0; x <= width; x += Math.max(12, width / 64)) {
+          const y =
+            yOff +
+            Math.sin((x / width) * Math.PI * 3.5 + t * 1.3 + r * 0.9) *
+              52 *
+              config.intensity *
+              config.objectSize *
+              scaleFactor +
+            Math.cos((x / width) * Math.PI * 1.5 - t * 0.8 + r) * 24 * scaleFactor;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = hexToRgba(r % 2 === 0 ? baseColor : '#38bdf8', (0.48 - r * 0.06) * config.intensity);
+        ctx.lineWidth = (2.5 + (ribbons - r) * 0.8) * config.objectSize * scaleFactor;
+        ctx.stroke();
+      }
+      break;
+    }
+
+    case 'nebula-clouds': {
+      const clouds = 7;
+      for (let i = 0; i < clouds; i++) {
+        const cx = width * (0.15 + ((i * 0.17) % 0.7)) + Math.sin(t * 0.25 + i) * 75 * config.intensity;
+        const cy = height * (0.22 + ((i * 0.21) % 0.55)) + Math.cos(t * 0.22 + i * 1.4) * 55 * config.intensity;
+        const rad = (170 + (i % 3) * 65) * config.objectSize * scaleFactor;
+        const col = i % 3 === 0 ? baseColor : i % 3 === 1 ? '#ec4899' : '#06b6d4';
+        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        grad.addColorStop(0, hexToRgba(col, 0.22 * config.intensity));
+        grad.addColorStop(0.5, hexToRgba(col, 0.09 * config.intensity));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'rain-streaks': {
+      const drops = Math.min(120, count);
+      ctx.strokeStyle = hexToRgba(baseColor, 0.55 * config.intensity);
+      ctx.lineWidth = 1.4 * scaleFactor;
+      for (let i = 0; i < drops; i++) {
+        const p = pool[i];
+        const speedM = 0.7 + (i % 4) * 0.25;
+        const px =
+          (((p.x / 1280) * width - t * 85 * speedM) % width + width) % width;
+        const py =
+          (((p.y / 720) * height + t * 420 * speedM * config.intensity) % height + height) %
+          height;
+        const len = (24 + (i % 3) * 14) * config.objectSize * scaleFactor;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + len * 0.22, py - len);
+        ctx.stroke();
+      }
+      break;
+    }
+
+    case 'floating-lanterns': {
+      const lanterns = Math.min(28, Math.max(8, Math.floor(count / 2)));
+      for (let i = 0; i < lanterns; i++) {
+        const p = pool[i];
+        const px =
+          (((p.x / 1280) * width + Math.sin(t * 0.6 + p.phase) * 28 * config.intensity) % width +
+            width) %
+          width;
+        const py =
+          height -
+          (((t * 36 * (0.5 + (i % 4) * 0.14) + p.phase * 140) % (height + 80)) - 40);
+        const sz = (11 + (i % 4) * 4) * config.objectSize * scaleFactor;
+        const glow = ctx.createRadialGradient(px, py, 0, px, py, sz * 2.3);
+        glow.addColorStop(0, hexToRgba('#fef08a', 0.65 * config.intensity));
+        glow.addColorStop(0.5, hexToRgba(baseColor, 0.22 * config.intensity));
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(px, py, sz * 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = hexToRgba('#fb923c', 0.85);
+        ctx.beginPath();
+        ctx.roundRect?.(px - sz * 0.45, py - sz * 0.6, sz * 0.9, sz * 1.2, sz * 0.25);
+        if (!ctx.roundRect) ctx.rect(px - sz * 0.45, py - sz * 0.6, sz * 0.9, sz * 1.2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'confetti-cannon': {
+      const pieces = Math.min(110, count);
+      for (let i = 0; i < pieces; i++) {
+        const p = pool[i];
+        const fromLeft = i % 2 === 0;
+        const cycle = (t * 0.55 + (i % 20) * 0.05) % 1;
+        const startX = fromLeft ? 0 : width;
+        const startY = height * 0.92;
+        const spreadAngle = fromLeft
+          ? -Math.PI * 0.18 - (p.phase / (Math.PI * 2)) * 0.58
+          : -Math.PI * 0.82 + (p.phase / (Math.PI * 2)) * 0.58;
+        const power = (0.45 + (i % 5) * 0.16) * Math.hypot(width, height) * 0.72 * config.intensity;
+        const px = startX + Math.cos(spreadAngle) * power * cycle;
+        const py =
+          startY + Math.sin(spreadAngle) * power * cycle + cycle * cycle * height * 0.52;
+        const sz = (5 + (i % 3) * 2.5) * config.objectSize * scaleFactor;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(t * 5 + p.rot);
+        ctx.fillStyle = hexToRgba(p.color, Math.max(0, 1 - cycle * 0.65));
+        ctx.fillRect(-sz, -sz * 0.45, sz * 2, sz * 0.9);
+        ctx.restore();
+      }
+      break;
+    }
+
+    case 'shockwave-pulse': {
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const maxR = Math.hypot(width, height) * 0.58 * config.objectSize;
+      const waves = 4;
+      for (let w = 0; w < waves; w++) {
+        const prog = ((t * 0.42 * config.intensity + w / waves) % 1 + 1) % 1;
+        const r = prog * maxR;
+        const alpha = (1 - prog) * 0.68 * config.intensity;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = hexToRgba(w % 2 === 0 ? baseColor : '#38bdf8', alpha);
+        ctx.lineWidth = (4 - prog * 2.5) * config.objectSize * scaleFactor;
+        ctx.stroke();
+      }
+      break;
+    }
+
     case 'falling-stars':
     case 'sparkling-lights':
     case 'snowfall':

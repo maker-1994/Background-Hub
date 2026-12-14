@@ -7,14 +7,13 @@ import {
   FolderPlus,
   HardDrive,
   MoveRight,
-  RefreshCw,
   Search,
   Trash2,
 } from 'lucide-react';
 import { useStudio } from '../context/StudioContext';
-import type { DriveFolderKey, MediaItem } from '../types/studio';
+import type { MediaItem, StudioFolderKey } from '../types/studio';
 
-const SYSTEM_FOLDERS: DriveFolderKey[] = [
+const SYSTEM_FOLDERS: StudioFolderKey[] = [
   'BACKGROUNDS',
   'TEMPLATES',
   'IMAGES',
@@ -47,13 +46,10 @@ export const FileManagerView: React.FC = () => {
     moveMediaItem,
     deleteMediaItem,
     resolveMediaUrl,
-    driveState,
-    signInWithGoogle,
-    syncWithDrive,
     notify,
   } = useStudio();
 
-  const [activeFolder, setActiveFolder] = useState<'ALL' | DriveFolderKey>('ALL');
+  const [activeFolder, setActiveFolder] = useState<'ALL' | StudioFolderKey>('ALL');
   const [activeCustomFolder, setActiveCustomFolder] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'newest' | 'name' | 'size'>('newest');
@@ -80,18 +76,18 @@ export const FileManagerView: React.FC = () => {
   }, [mediaItems, activeFolder, activeCustomFolder, search, sortBy]);
 
   const handleOpenPreview = async (item: MediaItem) => {
-    const url = await resolveMediaUrl({ driveId: item.driveId, localId: item.localBlobId });
+    const url = await resolveMediaUrl({ localId: item.localBlobId });
     if (!url) {
-      notify('File preview tidak tersedia atau perlu sinkronisasi Drive.', 'error');
+      notify('File preview tidak tersedia di penyimpanan lokal.', 'error');
       return;
     }
     setPreviewState({ item, url });
   };
 
   const handleDownloadFile = async (item: MediaItem) => {
-    const url = await resolveMediaUrl({ driveId: item.driveId, localId: item.localBlobId });
+    const url = await resolveMediaUrl({ localId: item.localBlobId });
     if (!url) {
-      notify('Gagal mengunduh file. Pastikan sesi Drive aktif jika file tersimpan di cloud.', 'error');
+      notify('Gagal mengunduh file dari penyimpanan lokal.', 'error');
       return;
     }
     const a = document.createElement('a');
@@ -114,54 +110,21 @@ export const FileManagerView: React.FC = () => {
       <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0b1120] p-5 lg:flex-row lg:items-center">
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-            File Manager & Struktur Google Drive
+            File Manager Lokal
           </h1>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Struktur folder otomatis:{' '}
+            Struktur direktori perangkat:{' '}
             <span className="font-mono-tabular text-indigo-600 dark:text-indigo-300">
               EVENT_STUDIO/
             </span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {driveState.connected ? (
-            <button
-              type="button"
-              onClick={() => void syncWithDrive()}
-              disabled={driveState.syncing}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-600/15 px-3.5 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-600/25"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${driveState.syncing ? 'animate-spin' : ''}`} />
-              {driveState.syncing ? 'Menyinkronkan...' : 'Sinkronkan Google Drive'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void signInWithGoogle()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500"
-            >
-              <HardDrive className="h-3.5 w-3.5" />
-              {driveState.needsReauth ? 'Aktifkan Kembali Sesi Drive' : 'Hubungkan Google Drive'}
-            </button>
-          )}
+        <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <HardDrive className="h-3.5 w-3.5" />
+          <span>Penyimpanan Lokal (IndexedDB)</span>
         </div>
       </div>
-
-      {driveState.needsReauth && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-xs text-amber-900 dark:text-amber-200">
-          <span>
-            Sesi akun Google ({driveState.userEmail}) terdeteksi, namun izin akses Google Drive perlu diaktifkan kembali setelah memuat ulang halaman.
-          </span>
-          <button
-            type="button"
-            onClick={() => void signInWithGoogle()}
-            className="rounded-lg bg-amber-500/20 px-3 py-1.5 font-medium text-amber-900 dark:text-amber-100 hover:bg-amber-500/30"
-          >
-            Aktifkan Kembali
-          </button>
-        </div>
-      )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Folder Tree */}
@@ -361,7 +324,7 @@ export const FileManagerView: React.FC = () => {
                             }
                             onChange={(e) => {
                               const [fk, cfName] = e.target.value.split('::');
-                              void moveMediaItem(file.id, fk as DriveFolderKey, cfName || undefined);
+                              void moveMediaItem(file.id, fk as StudioFolderKey, cfName || undefined);
                               setMovingId(null);
                             }}
                             className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs text-slate-800 dark:text-slate-200"
@@ -387,7 +350,7 @@ export const FileManagerView: React.FC = () => {
                         {formatBytes(file.size)}
                       </td>
                       <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">
-                        {file.driveId ? 'Google Drive + Lokal' : 'Penyimpanan Lokal'}
+                        Penyimpanan Lokal
                       </td>
                       <td className="py-2.5 pl-3 text-right">
                         <div className="inline-flex items-center gap-1">

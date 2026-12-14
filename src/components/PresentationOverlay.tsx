@@ -264,7 +264,7 @@ export const PresentationOverlay: React.FC = () => {
   useEffect(() => {
     let active = true;
     if (presentationStageMode === 'video' && activeVideo) {
-      void resolveMediaUrl({ driveId: activeVideo.driveId, localId: activeVideo.localBlobId }).then(
+      void resolveMediaUrl({ localId: activeVideo.localBlobId }).then(
         (url) => {
           if (active) setVideoSrc(url);
         }

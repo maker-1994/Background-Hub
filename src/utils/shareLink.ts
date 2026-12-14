@@ -6,7 +6,6 @@ export type ShareLinkMode = 'stage' | 'edit';
 export type ShareQualityPreset = 'compact' | 'sharp';
 
 export type MediaBlobResolver = (opts: {
-  driveId?: string;
   localId?: string;
 }) => Promise<Blob | null>;
 
@@ -208,14 +207,13 @@ async function compressImageBlobToDataUrl(
 }
 
 async function resolveAssetToBlob(
-  opts: { url?: string; localId?: string; driveId?: string },
+  opts: { url?: string; localId?: string },
   resolveMediaBlob?: MediaBlobResolver
 ): Promise<Blob | null> {
-  if ((opts.localId || opts.driveId) && resolveMediaBlob) {
+  if (opts.localId && resolveMediaBlob) {
     try {
       const blob = await resolveMediaBlob({
         localId: opts.localId,
-        driveId: opts.driveId,
       });
       if (blob) return blob;
     } catch {
@@ -265,12 +263,10 @@ export async function encodeDesignSharePayload(
   let hasLocalAssets = false;
 
   const clone: DesignProject = JSON.parse(JSON.stringify(project));
-  delete clone.driveFileId;
 
-  // 1. Background custom image (local IndexedDB, Drive, blob:, or data:image/)
+  // 1. Background custom image (local IndexedDB, blob:, or data:image/)
   const bgNeedsInline = Boolean(
     clone.background.imageLocalId ||
-      clone.background.imageDriveId ||
       clone.background.imageUrl?.startsWith('blob:') ||
       clone.background.imageUrl?.startsWith('data:image/')
   );
@@ -280,13 +276,11 @@ export async function encodeDesignSharePayload(
     const blob = await resolveAssetToBlob(
       {
         localId: clone.background.imageLocalId,
-        driveId: clone.background.imageDriveId,
         url: clone.background.imageUrl,
       },
       resolver
     );
     delete clone.background.imageLocalId;
-    delete clone.background.imageDriveId;
 
     if (blob) {
       const mime = (blob.type || '').toLowerCase();
@@ -306,7 +300,6 @@ export async function encodeDesignSharePayload(
     }
   } else {
     delete clone.background.imageLocalId;
-    delete clone.background.imageDriveId;
   }
 
   // 2. All uploaded image / logo / photo elements
@@ -316,7 +309,6 @@ export async function encodeDesignSharePayload(
     if (next.type === 'image') {
       const needsInline = Boolean(
         next.localId ||
-          next.driveId ||
           next.src?.startsWith('blob:') ||
           next.src?.startsWith('data:image/')
       );
@@ -326,13 +318,11 @@ export async function encodeDesignSharePayload(
         const blob = await resolveAssetToBlob(
           {
             localId: next.localId,
-            driveId: next.driveId,
             url: next.src,
           },
           resolver
         );
         delete next.localId;
-        delete next.driveId;
 
         if (blob) {
           const mime = (blob.type || '').toLowerCase();
@@ -356,7 +346,6 @@ export async function encodeDesignSharePayload(
         }
       } else {
         delete next.localId;
-        delete next.driveId;
         if (isSafeAssetUrl(next.src)) {
           nextElements.push(next);
         } else {
@@ -365,7 +354,6 @@ export async function encodeDesignSharePayload(
       }
     } else {
       delete next.localId;
-      delete next.driveId;
       nextElements.push(next);
     }
   }
@@ -410,7 +398,28 @@ export function sanitizeSharedProject(raw: Partial<DesignProject>): DesignProjec
         zIndex: clampNum(el.zIndex, 0, 500, idx + 1),
         src: el.type === 'image' && isSafeAssetUrl(el.src) ? el.src : undefined,
         localId: el.type === 'image' ? safeLocalId : undefined,
-        driveId: undefined,
+        textEffect: el.type === 'text' ? el.textEffect : undefined,
+        textEffectColor:
+          el.type === 'text' && typeof el.textEffectColor === 'string'
+            ? el.textEffectColor
+            : undefined,
+        textEffectIntensity:
+          el.type === 'text' && el.textEffectIntensity !== undefined
+            ? clampNum(el.textEffectIntensity, 0.3, 2, 1)
+            : undefined,
+        textAnimation: el.type === 'text' ? el.textAnimation : undefined,
+        textAnimationSpeed:
+          el.type === 'text' && el.textAnimationSpeed !== undefined
+            ? clampNum(el.textAnimationSpeed, 0.4, 2.5, 1)
+            : undefined,
+        textAnimationDelay:
+          el.type === 'text' && el.textAnimationDelay !== undefined
+            ? clampNum(el.textAnimationDelay, 0, 5, 0)
+            : undefined,
+        textAnimationLoop:
+          el.type === 'text' && el.textAnimationLoop !== undefined
+            ? Boolean(el.textAnimationLoop)
+            : undefined,
       };
     })
     .filter((el) => el.type !== 'image' || Boolean(el.src) || Boolean(el.localId));
@@ -594,7 +603,6 @@ export async function exportDesignPackageBlob(
   const zip = new JSZip();
   const assetsFolder = zip.folder('assets')!;
   const clone: DesignProject = JSON.parse(JSON.stringify(project));
-  delete clone.driveFileId;
 
   const assetMap: Record<string, string> = {};
   let assetCount = 0;
@@ -603,13 +611,11 @@ export async function exportDesignPackageBlob(
   const bgBlob = await resolveAssetToBlob(
     {
       localId: clone.background.imageLocalId,
-      driveId: clone.background.imageDriveId,
       url: clone.background.imageUrl,
     },
     resolveMediaBlob
   );
   delete clone.background.imageLocalId;
-  delete clone.background.imageDriveId;
 
   if (bgBlob) {
     const ext = extFromMime(bgBlob.type || 'image/jpeg');
@@ -627,13 +633,11 @@ export async function exportDesignPackageBlob(
       const elBlob = await resolveAssetToBlob(
         {
           localId: el.localId,
-          driveId: el.driveId,
           url: el.src,
         },
         resolveMediaBlob
       );
       delete el.localId;
-      delete el.driveId;
 
       if (elBlob) {
         const ext = extFromMime(elBlob.type || 'image/png');
@@ -645,7 +649,6 @@ export async function exportDesignPackageBlob(
       }
     } else {
       delete el.localId;
-      delete el.driveId;
     }
   }
 

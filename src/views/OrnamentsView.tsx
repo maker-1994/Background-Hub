@@ -62,7 +62,7 @@ export const OrnamentsView: React.FC = () => {
   const addUploadedOrnamentToCanvas = async (mediaId: string) => {
     const item = customOrnaments.find((m) => m.id === mediaId);
     if (!item) return;
-    await resolveMediaUrl({ driveId: item.driveId, localId: item.localBlobId });
+    await resolveMediaUrl({ localId: item.localBlobId });
     const maxZ = activeProject.elements.reduce((acc, el) => Math.max(acc, el.zIndex), 0);
     const el: CanvasElement = {
       id: `el-img-${Date.now()}`,
@@ -75,7 +75,6 @@ export const OrnamentsView: React.FC = () => {
       rotation: 0,
       opacity: 1,
       zIndex: maxZ + 1,
-      driveId: item.driveId,
       localId: item.localBlobId,
       objectFit: 'contain',
     };

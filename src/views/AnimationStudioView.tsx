@@ -1,28 +1,50 @@
-import React, { useState } from 'react';
-import { MonitorPlay, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { MonitorPlay, Pause, Play, RotateCcw, Sparkles, Type } from 'lucide-react';
 import { DesignStage } from '../components/DesignStage';
 import { useStudio } from '../context/StudioContext';
 import type { AnimationDirection, AnimationType } from '../types/studio';
 
-const ANIMATION_PRESETS: Array<{ id: AnimationType; label: string; desc: string }> = [
-  { id: 'none', label: 'Tanpa Animasi', desc: 'Latar belakang statis bersih' },
-  { id: 'floating-particles', label: 'Floating particles', desc: 'Partikel cahaya mengapung lembut' },
-  { id: 'falling-stars', label: 'Falling stars', desc: 'Bintang jatuh melintasi kanvas' },
-  { id: 'sparkling-lights', label: 'Sparkling lights', desc: 'Kilauan cahaya berkelip' },
-  { id: 'moving-gradient', label: 'Moving gradient', desc: 'Gradien cahaya bergerak dinamis' },
-  { id: 'animated-waves', label: 'Animated waves', desc: 'Gelombang halus berlapis' },
-  { id: 'rotating-shapes', label: 'Rotating geometric shapes', desc: 'Bentuk geometris berputar' },
-  { id: 'flying-confetti', label: 'Flying confetti', desc: 'Konfeti perayaan warna-warni' },
-  { id: 'fireworks', label: 'Fireworks', desc: 'Ledakan kembang api perayaan' },
-  { id: 'light-rays', label: 'Light rays', desc: 'Sorotan sinar panggung dari atas' },
-  { id: 'neon-glow', label: 'Neon glow', desc: 'Cincin cahaya neon berdenyut' },
-  { id: 'moving-lines', label: 'Moving lines', desc: 'Garis energi bergerak cepat' },
-  { id: 'snowfall', label: 'Snowfall', desc: 'Butiran salju turun tenang' },
-  { id: 'falling-petals', label: 'Falling petals', desc: 'Kelopak bunga berguguran' },
-  { id: 'floating-bubbles', label: 'Floating bubbles', desc: 'Gelembung transparan melayang' },
-  { id: 'smoke', label: 'Smoke animation', desc: 'Efek kabut asap atmosferik' },
-  { id: 'equalizer', label: 'Equalizer animation', desc: 'Bar equalizer musik panggung' },
-  { id: 'animated-pattern', label: 'Animated background pattern', desc: 'Pola grid vektor bergerak' },
+type EffectCategory = 'all' | 'cahaya' | 'perayaan' | 'tekno' | 'alam';
+
+const ANIMATION_PRESETS: Array<{
+  id: AnimationType;
+  label: string;
+  desc: string;
+  cat: Exclude<EffectCategory, 'all'>;
+}> = [
+  { id: 'none', label: 'Tanpa Animasi', desc: 'Latar belakang statis bersih', cat: 'cahaya' },
+  { id: 'floating-particles', label: 'Partikel Melayang', desc: 'Partikel cahaya mengapung lembut', cat: 'cahaya' },
+  { id: 'bokeh-lights', label: 'Bokeh Lensa Panggung', desc: 'Lingkaran cahaya blur elegan', cat: 'cahaya' },
+  { id: 'golden-dust', label: 'Debu Emas Mewah', desc: 'Kilauan serbuk emas naik perlahan', cat: 'cahaya' },
+  { id: 'sparkling-lights', label: 'Kilauan Bintang', desc: 'Kilap cahaya berkelip di layar', cat: 'cahaya' },
+  { id: 'light-rays', label: 'Sorotan Lampu Panggung', desc: 'Sinar spotlight menyapu dari atas', cat: 'cahaya' },
+  { id: 'aurora-curtains', label: 'Tirai Aurora Borealis', desc: 'Gelombang aurora berwarna lembut', cat: 'alam' },
+  { id: 'nebula-clouds', label: 'Awan Nebula Kosmik', desc: 'Kabut warna galaksi bergerak halus', cat: 'alam' },
+  { id: 'moving-gradient', label: 'Gradien Bergerak', desc: 'Cahaya gradien berotasi dinamis', cat: 'cahaya' },
+  { id: 'animated-waves', label: 'Gelombang Berlapis', desc: 'Ombak garis halus berirama', cat: 'alam' },
+  { id: 'ribbon-trails', label: 'Pita Sutra Mengalun', desc: 'Jalur pita cahaya sinematik', cat: 'cahaya' },
+  { id: 'flying-confetti', label: 'Konfeti Perayaan', desc: 'Kertas warna-warni berterbangan', cat: 'perayaan' },
+  { id: 'confetti-cannon', label: 'Meriam Konfeti Panggung', desc: 'Semburan konfeti dari dua sisi', cat: 'perayaan' },
+  { id: 'fireworks', label: 'Kembang Api Gala', desc: 'Ledakan kembang api perayaan', cat: 'perayaan' },
+  { id: 'floating-lanterns', label: 'Lentera Terbang', desc: 'Lampion hangat melayang ke atas', cat: 'perayaan' },
+  { id: 'shockwave-pulse', label: 'Gelombang Kejut Radial', desc: 'Cincin energi menyebar dari tengah', cat: 'perayaan' },
+  { id: 'laser-beams', label: 'Sinar Laser Konser', desc: 'Sorot laser panggung menyilang', cat: 'tekno' },
+  { id: 'neon-glow', label: 'Cincin Neon Berdenyut', desc: 'Lingkaran neon futuristik', cat: 'tekno' },
+  { id: 'cyber-grid', label: 'Grid Perspektif 3D', desc: 'Lantai grid synthwave bergerak', cat: 'tekno' },
+  { id: 'matrix-rain', label: 'Hujan Kode Digital', desc: 'Aliran karakter matriks modern', cat: 'tekno' },
+  { id: 'starfield-warp', label: 'Warp Bintang Kecepatan', desc: 'Bintang melesat dari pusat layar', cat: 'tekno' },
+  { id: 'moving-lines', label: 'Garis Energi Cepat', desc: 'Alur garis cahaya paralel', cat: 'tekno' },
+  { id: 'rotating-shapes', label: 'Geometri Berputar', desc: 'Poligon melayang dan berotasi', cat: 'tekno' },
+  { id: 'prism-shards', label: 'Pecahan Prisma Kaca', desc: 'Kristal geometris berkilau', cat: 'tekno' },
+  { id: 'equalizer', label: 'Equalizer Audio Panggung', desc: 'Bar spektrum musik responsif', cat: 'perayaan' },
+  { id: 'animated-pattern', label: 'Pola Grid Vektor', desc: 'Jaring titik geometris bergerak', cat: 'tekno' },
+  { id: 'falling-stars', label: 'Hujan Bintang Jatuh', desc: 'Meteor cahaya melintas miring', cat: 'alam' },
+  { id: 'fireflies', label: 'Kunang-Kunang Malam', desc: 'Titik cahaya hangat berkedip alami', cat: 'alam' },
+  { id: 'falling-petals', label: 'Kelopak Bunga Gugur', desc: 'Kelopak romantis melayang turun', cat: 'alam' },
+  { id: 'snowfall', label: 'Salju Lembut', desc: 'Butiran salju turun tenang', cat: 'alam' },
+  { id: 'rain-streaks', label: 'Rintik Hujan Atmosfer', desc: 'Garis hujan sinematik miring', cat: 'alam' },
+  { id: 'floating-bubbles', label: 'Gelembung Transparan', desc: 'Gelembung cahaya naik melayang', cat: 'alam' },
+  { id: 'smoke', label: 'Kabut Asap Panggung', desc: 'Efek asap atmosferik lembut', cat: 'alam' },
 ];
 
 export const AnimationStudioView: React.FC = () => {
@@ -31,11 +53,21 @@ export const AnimationStudioView: React.FC = () => {
     updateActiveProject,
     setPresentationOpen,
     setPresentationStageMode,
+    setActiveMenu,
     saveActiveProject,
   } = useStudio();
 
   const [previewKey, setPreviewKey] = useState(0);
+  const [catFilter, setCatFilter] = useState<EffectCategory>('all');
   const anim = activeProject.animation;
+
+  const filteredPresets = useMemo(
+    () =>
+      catFilter === 'all'
+        ? ANIMATION_PRESETS
+        : ANIMATION_PRESETS.filter((p) => p.id === 'none' || p.cat === catFilter),
+    [catFilter]
+  );
 
   const updateAnim = (patch: Partial<typeof anim>) => {
     updateActiveProject(
@@ -57,7 +89,7 @@ export const AnimationStudioView: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">Animation Studio</h1>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Kombinasikan animasi real-time dengan desain background aktif:{' '}
+            32 efek animasi panggung real-time untuk desain:{' '}
             <span className="font-medium text-indigo-600 dark:text-indigo-300">
               {activeProject.name}
             </span>
@@ -68,7 +100,7 @@ export const AnimationStudioView: React.FC = () => {
           <button
             type="button"
             onClick={() => updateAnim({ playing: !anim.playing })}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
           >
             {anim.playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             {anim.playing ? 'Jeda Animasi' : 'Putar Animasi'}
@@ -76,15 +108,23 @@ export const AnimationStudioView: React.FC = () => {
           <button
             type="button"
             onClick={() => setPreviewKey((k) => k + 1)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Preview Ulang
           </button>
           <button
             type="button"
-            onClick={() => void saveActiveProject(true)}
-            className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500"
+            onClick={() => setActiveMenu('designer')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+          >
+            <Type className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
+            Efek & Animasi Teks
+          </button>
+          <button
+            type="button"
+            onClick={() => void saveActiveProject()}
+            className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500 whitespace-nowrap"
           >
             Terapkan & Simpan
           </button>
@@ -94,7 +134,7 @@ export const AnimationStudioView: React.FC = () => {
               setPresentationStageMode('design');
               setPresentationOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/40 bg-blue-600/10 dark:bg-blue-600/20 px-3.5 py-2 text-xs font-medium text-blue-700 dark:text-blue-200 hover:bg-blue-600/20 dark:hover:bg-blue-600/30"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/40 bg-blue-600/10 dark:bg-blue-600/20 px-3.5 py-2 text-xs font-medium text-blue-700 dark:text-blue-200 hover:bg-blue-600/20 dark:hover:bg-blue-600/30 whitespace-nowrap"
           >
             <MonitorPlay className="h-3.5 w-3.5" />
             Mode Presentasi
@@ -110,14 +150,40 @@ export const AnimationStudioView: React.FC = () => {
           </div>
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0b1120] p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Pilih Efek Animasi (17 Mode)
-              </h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Pilih Efek Animasi (32 Mode)
+                </h2>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {(
+                  [
+                    { key: 'all', label: 'Semua' },
+                    { key: 'cahaya', label: 'Cahaya' },
+                    { key: 'perayaan', label: 'Perayaan' },
+                    { key: 'tekno', label: 'Tekno & Laser' },
+                    { key: 'alam', label: 'Alam & Romantis' },
+                  ] as Array<{ key: EffectCategory; label: string }>
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setCatFilter(tab.key)}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      catFilter === tab.key
+                        ? 'bg-indigo-600 text-white'
+                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3">
-              {ANIMATION_PRESETS.map((preset) => {
+              {filteredPresets.map((preset) => {
                 const active = anim.type === preset.id;
                 return (
                   <button

@@ -5,25 +5,6 @@ import {
   createProjectFromTemplate,
 } from '../data/templates';
 import {
-  createDriveSubfolder,
-  deleteDriveFile,
-  fetchDriveFileBlob,
-  fetchDriveQuota,
-  initDriveStructure,
-  listDriveFiles,
-  saveSheetTab,
-  syncSheetsMetadata,
-  updateDriveFile,
-  updateDriveFileContent,
-  uploadFileToDrive,
-} from '../services/driveClient';
-import {
-  getAccessToken,
-  googleSignIn,
-  initAuth,
-  logoutGoogle,
-} from '../services/firebaseAuth';
-import {
   deleteBlobFromIndexedDb,
   getBlobFromIndexedDb,
   saveBlobToIndexedDb,
@@ -38,8 +19,6 @@ import type {
   CustomFolder,
   DesignCategoryGroup,
   DesignProject,
-  DriveConnectionState,
-  DriveFolderKey,
   MaterialItem,
   MediaCategory,
   MediaItem,
@@ -50,6 +29,7 @@ import type {
   RepeatMode,
   RundownCue,
   StageOverlayState,
+  StudioFolderKey,
   StudioSettings,
   VideoItem,
   YouTubeItem,
@@ -88,10 +68,8 @@ const STORAGE_KEYS = {
 
 const DEFAULT_SETTINGS: StudioSettings = {
   theme: 'dark',
-  storageMode: 'local',
   defaultAspectRatio: '16:9',
   autoSave: true,
-  autoSyncDrive: false,
   presenterAutoHideControls: true,
   presenterHideDelaySec: 4,
   autoPauseMusicOnVideo: true,
@@ -214,7 +192,7 @@ function loadJson<T>(key: string, fallback: T): T {
   }
 }
 
-function mapCategoryToDriveFolder(category: MediaCategory): DriveFolderKey {
+function mapCategoryToStudioFolder(category: MediaCategory): StudioFolderKey {
   switch (category) {
     case 'Background':
       return 'BACKGROUNDS';
@@ -350,7 +328,7 @@ interface StudioContextValue {
     opts?: { nameSuffix?: string; silent?: boolean }
   ) => Promise<DesignProject>;
   importProjectPackage: (file: File) => Promise<DesignProject | null>;
-  saveActiveProject: (alsoUploadToDrive?: boolean) => Promise<void>;
+  saveActiveProject: () => Promise<void>;
   deleteProject: (id: string) => void;
 
   // Media & File Manager
@@ -359,16 +337,16 @@ interface StudioContextValue {
   uploadMediaFiles: (
     files: File[],
     categoryOverride?: MediaCategory,
-    folderOverride?: DriveFolderKey,
+    folderOverride?: StudioFolderKey,
     customFolderName?: string
   ) => Promise<MediaItem[]>;
-  saveBlobAsset: (blob: Blob, name: string, category: MediaCategory, folderKey: DriveFolderKey) => Promise<MediaItem>;
+  saveBlobAsset: (blob: Blob, name: string, category: MediaCategory, folderKey: StudioFolderKey) => Promise<MediaItem>;
   renameMediaItem: (id: string, newName: string) => Promise<void>;
-  moveMediaItem: (id: string, targetFolderKey: DriveFolderKey, customFolderName?: string) => Promise<void>;
+  moveMediaItem: (id: string, targetFolderKey: StudioFolderKey, customFolderName?: string) => Promise<void>;
   deleteMediaItem: (id: string) => Promise<void>;
-  createCustomFolder: (name: string, parentKey: DriveFolderKey) => Promise<void>;
-  resolveMediaUrl: (opts: { url?: string; driveId?: string; localId?: string }) => Promise<string | null>;
-  resolveMediaBlob: (opts: { driveId?: string; localId?: string }) => Promise<Blob | null>;
+  createCustomFolder: (name: string, parentKey: StudioFolderKey) => Promise<void>;
+  resolveMediaUrl: (opts: { url?: string; localId?: string }) => Promise<string | null>;
+  resolveMediaBlob: (opts: { localId?: string }) => Promise<Blob | null>;
 
   // Music Player
   audioTracks: AudioTrack[];
@@ -436,12 +414,6 @@ interface StudioContextValue {
   updateYoutubeItem: (id: string, updates: Partial<YouTubeItem>) => void;
   deleteYoutubeItem: (id: string) => void;
   reorderYoutubeItem: (id: string, dir: 'up' | 'down') => void;
-
-  // Google Drive & Sheets
-  driveState: DriveConnectionState;
-  signInWithGoogle: () => Promise<void>;
-  signOutGoogle: () => Promise<void>;
-  syncWithDrive: () => Promise<void>;
 
   // Presentation Materials (PDF, Word, Excel, PPT, Links)
   materialItems: MaterialItem[];
@@ -551,11 +523,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     timerRunning: false,
     screenBlank: 'none',
   }));
-
-  const [driveState, setDriveState] = useState<DriveConnectionState>({
-    connected: false,
-    syncing: false,
-  });
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
@@ -731,7 +698,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const builtInBlobUrlCacheRef = useRef<Map<string, string>>(new Map());
 
   const resolveMediaUrl = useCallback(
-    async (opts: { url?: string; driveId?: string; localId?: string }): Promise<string | null> => {
+    async (opts: { url?: string; localId?: string }): Promise<string | null> => {
       if (opts.url) {
         if (opts.url.startsWith('/src/assets/')) {
           const base = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
@@ -752,253 +719,21 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       }
 
-      if (opts.driveId) {
-        const cacheKey = `drive:${opts.driveId}`;
-        const cached = objectUrlCacheRef.current.get(cacheKey);
-        if (cached) return cached;
-        const token = getAccessToken();
-        if (token) {
-          try {
-            const blob = await fetchDriveFileBlob(token, opts.driveId);
-            const objUrl = URL.createObjectURL(blob);
-            objectUrlCacheRef.current.set(cacheKey, objUrl);
-            return objUrl;
-          } catch {
-            return null;
-          }
-        }
-      }
-
       return null;
     },
     []
   );
 
   const resolveMediaBlob = useCallback(
-    async (opts: { driveId?: string; localId?: string }): Promise<Blob | null> => {
+    async (opts: { localId?: string }): Promise<Blob | null> => {
       if (opts.localId) {
         const blob = await getBlobFromIndexedDb(opts.localId);
         if (blob) return blob;
-      }
-      if (opts.driveId) {
-        const token = getAccessToken();
-        if (token) {
-          try {
-            return await fetchDriveFileBlob(token, opts.driveId);
-          } catch {
-            return null;
-          }
-        }
       }
       return null;
     },
     []
   );
-
-  // Sync Sheets helper
-  const pushMetadataToSheets = useCallback(
-    async (
-      tab: 'Files' | 'Projects' | 'Playlists' | 'YouTubeLinks',
-      rows: string[][]
-    ) => {
-      const token = getAccessToken();
-      if (!token || !driveState.spreadsheetId) return;
-      try {
-        await saveSheetTab(token, driveState.spreadsheetId, tab, rows);
-      } catch (err) {
-        console.error(`Gagal menyimpan ${tab} ke Google Sheets:`, err);
-      }
-    },
-    [driveState.spreadsheetId]
-  );
-
-  const syncWithDrive = useCallback(async () => {
-    const token = getAccessToken();
-    if (!token) {
-      notify('Silakan masuk dengan Google terlebih dahulu untuk menyinkronkan Google Drive.', 'error');
-      return;
-    }
-
-    setDriveState((prev) => ({ ...prev, syncing: true, error: undefined }));
-    try {
-      const structure = await initDriveStructure(token);
-      const quota = await fetchDriveQuota(token);
-      const sheetData = await syncSheetsMetadata(token, structure.spreadsheetId);
-
-      // List all files inside EVENT_STUDIO folders
-      const folderEntries = Object.entries(structure.folders) as Array<[DriveFolderKey, string]>;
-      const discoveredMedia: MediaItem[] = [];
-
-      for (const [folderKey, folderId] of folderEntries) {
-        if (folderKey === 'PROJECTS') continue;
-        const files = await listDriveFiles(token, { folderId });
-        for (const f of files) {
-          if (f.mimeType === 'application/vnd.google-apps.folder') continue;
-          const categoryMap: Record<DriveFolderKey, MediaCategory> = {
-            BACKGROUNDS: 'Background',
-            TEMPLATES: 'Background',
-            IMAGES: 'Gambar',
-            ORNAMENTS: 'Ornamen',
-            ANIMATIONS: 'Animasi',
-            MUSIC: 'Musik',
-            VIDEOS: 'Video',
-            LOGOS: 'Logo',
-            PROJECTS: 'Dokumen',
-          };
-          discoveredMedia.push({
-            id: `drive_${f.id}`,
-            name: f.name,
-            mimeType: f.mimeType,
-            size: Number(f.size || 0),
-            uploadedAt: f.createdTime || f.modifiedTime || new Date().toISOString(),
-            category: categoryMap[folderKey] || 'File lainnya',
-            folderKey,
-            driveId: f.id,
-            driveFolderId: folderId,
-            thumbnailDataUrl: f.thumbnailLink,
-          });
-        }
-      }
-
-      if (discoveredMedia.length > 0) {
-        setMediaItems((prev) => {
-          const byDriveId = new Map(prev.filter((m) => m.driveId).map((m) => [m.driveId!, m]));
-          const merged = [...prev];
-          for (const dm of discoveredMedia) {
-            if (dm.driveId && !byDriveId.has(dm.driveId)) {
-              merged.unshift(dm);
-            }
-          }
-          return merged;
-        });
-      }
-
-      // Merge projects from Google Sheets if present
-      if (sheetData.projectsRows.length > 0) {
-        const remoteProjects: DesignProject[] = [];
-        for (const row of sheetData.projectsRows) {
-          try {
-            if (row[5]) remoteProjects.push(JSON.parse(row[5]) as DesignProject);
-          } catch {
-            // ignore malformed row
-          }
-        }
-        if (remoteProjects.length > 0) {
-          setProjects((prev) => {
-            const existingIds = new Set(prev.map((p) => p.id));
-            const added = remoteProjects.filter((rp) => !existingIds.has(rp.id));
-            return [...prev, ...added];
-          });
-        }
-      }
-
-      // Merge playlists from Google Sheets if present
-      if (sheetData.playlistsRows.length > 0) {
-        const remotePls: MusicPlaylist[] = [];
-        for (const r of sheetData.playlistsRows) {
-          try {
-            if (r[0] && r[1]) {
-              remotePls.push({
-                id: r[0],
-                name: r[1],
-                category: (r[2] as MusicCategory) || 'Playlist custom',
-                updatedAt: r[4] || new Date().toISOString(),
-                trackIds: r[5] ? (JSON.parse(r[5]) as string[]) : [],
-              });
-            }
-          } catch {
-            // ignore malformed row
-          }
-        }
-        if (remotePls.length > 0) {
-          setMusicPlaylists((prev) => {
-            const existing = new Set(prev.map((p) => p.id));
-            return [...prev, ...remotePls.filter((rp) => !existing.has(rp.id))];
-          });
-        }
-      }
-
-      // Merge YouTube links from Google Sheets if present
-      if (sheetData.youtubeRows.length > 0) {
-        const remoteYt: YouTubeItem[] = sheetData.youtubeRows
-          .filter((r) => r[0] && r[1])
-          .map((r, idx) => ({
-            id: r[0],
-            videoId: r[1],
-            url: r[2] || `https://www.youtube.com/watch?v=${r[1]}`,
-            title: r[3] || 'Video YouTube',
-            thumbnail: r[4] || `https://img.youtube.com/vi/${r[1]}/hqdefault.jpg`,
-            category: r[5] || 'Umum',
-            order: Number(r[6] || idx),
-          }));
-        if (remoteYt.length > 0) {
-          setYoutubeItems((prev) => {
-            const existing = new Set(prev.map((y) => y.id));
-            return [...prev, ...remoteYt.filter((y) => !existing.has(y.id))];
-          });
-        }
-      }
-
-      setDriveState((prev) => ({
-        ...prev,
-        connected: true,
-        needsReauth: false,
-        rootId: structure.rootId,
-        folders: structure.folders,
-        spreadsheetId: structure.spreadsheetId,
-        quota,
-        syncing: false,
-        lastSyncedAt: new Date().toISOString(),
-      }));
-      notify('Google Drive & struktur folder EVENT_STUDIO berhasil disinkronkan.', 'success');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Gagal menyinkronkan Google Drive';
-      setDriveState((prev) => ({ ...prev, syncing: false, error: msg }));
-      notify(msg, 'error');
-    }
-  }, [notify]);
-
-  useEffect(() => {
-    const unsub = initAuth(
-      (user, token) => {
-        setDriveState((prev) => ({
-          ...prev,
-          connected: Boolean(token),
-          needsReauth: Boolean(user && !token),
-          userEmail: user.email || undefined,
-          userName: user.displayName || undefined,
-          userPhoto: user.photoURL || undefined,
-        }));
-      },
-      () => {
-        setDriveState({ connected: false, needsReauth: false, syncing: false });
-      }
-    );
-    return () => unsub();
-  }, []);
-
-  const signInWithGoogle = useCallback(async () => {
-    try {
-      const { user } = await googleSignIn();
-      setDriveState((prev) => ({
-        ...prev,
-        connected: true,
-        userEmail: user.email || undefined,
-        userName: user.displayName || undefined,
-        userPhoto: user.photoURL || undefined,
-      }));
-      await syncWithDrive();
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Autentikasi Google dibatalkan atau gagal.';
-      notify(msg, 'error');
-    }
-  }, [notify, syncWithDrive]);
-
-  const signOutGoogle = useCallback(async () => {
-    await logoutGoogle();
-    setDriveState({ connected: false, syncing: false });
-    notify('Akun Google Drive telah diputuskan.', 'info');
-  }, [notify]);
 
   // Project actions
   const createNewProject = useCallback(
@@ -1031,7 +766,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ...JSON.parse(JSON.stringify(activeProject)),
       id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       name: `${activeProject.name} (Salinan)`,
-      driveFileId: undefined,
       createdAt: now,
       updatedAt: now,
     };
@@ -1190,67 +924,20 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [importSharedProject, notify]
   );
 
-  const saveActiveProject = useCallback(
-    async (alsoUploadToDrive?: boolean) => {
-      if (!activeProject) return;
-      const updated = { ...activeProject, updatedAt: new Date().toISOString() };
-      setProjects((prev) => {
-        const next = prev.map((p) => (p.id === updated.id ? updated : p));
-        try {
-          localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(next));
-        } catch {
-          // ignore
-        }
-        return next;
-      });
-
-      const shouldSyncDrive =
-        alsoUploadToDrive === true ||
-        (alsoUploadToDrive === undefined &&
-          settings.storageMode === 'drive' &&
-          settings.autoSyncDrive);
-      const token = getAccessToken();
-      if (shouldSyncDrive && token && driveState.folders?.PROJECTS) {
-        try {
-          const jsonBlob = new Blob([JSON.stringify(updated, null, 2)], { type: 'application/json' });
-          const fileName = `${updated.name.replace(/[^a-zA-Z0-9_-]+/g, '_')}_${updated.id}.json`;
-          let driveFileId = updated.driveFileId;
-          if (!driveFileId) {
-            const uploaded = await uploadFileToDrive(token, jsonBlob, fileName, driveState.folders.PROJECTS);
-            driveFileId = uploaded.id;
-            setProjects((prev) => prev.map((p) => (p.id === updated.id ? { ...p, driveFileId } : p)));
-          } else {
-            await updateDriveFileContent(token, driveFileId, jsonBlob, fileName);
-          }
-          const rows = projects.map((p) => [
-            p.id,
-            p.name,
-            p.category,
-            p.subCategory,
-            p.updatedAt,
-            JSON.stringify(p.id === updated.id ? { ...updated, driveFileId } : p),
-          ]);
-          await pushMetadataToSheets('Projects', rows);
-          notify('Proyek desain disimpan ke perangkat & Google Drive.', 'success');
-          return;
-        } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : 'Gagal menyimpan proyek ke Drive';
-          notify(`Tersimpan di perangkat lokal (${msg})`, 'error');
-          return;
-        }
+  const saveActiveProject = useCallback(async () => {
+    if (!activeProject) return;
+    const updated = { ...activeProject, updatedAt: new Date().toISOString() };
+    setProjects((prev) => {
+      const next = prev.map((p) => (p.id === updated.id ? updated : p));
+      try {
+        localStorage.setItem(STORAGE_KEYS.PROJECTS, JSON.stringify(next));
+      } catch {
+        // ignore
       }
-      notify('Proyek desain disimpan di perangkat lokal.', 'success');
-    },
-    [
-      activeProject,
-      driveState.folders,
-      projects,
-      pushMetadataToSheets,
-      notify,
-      settings.storageMode,
-      settings.autoSyncDrive,
-    ]
-  );
+      return next;
+    });
+    notify('Proyek desain disimpan di perangkat lokal.', 'success');
+  }, [activeProject, notify]);
 
   const deleteProject = useCallback(
     (id: string) => {
@@ -1258,14 +945,10 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!target) return;
       requestConfirm({
         title: 'Hapus Proyek Desain?',
-        message: `Proyek "${target.name}" akan dihapus permanen${target.driveFileId && driveState.connected ? ' termasuk salinan di Google Drive' : ''}.`,
+        message: `Proyek "${target.name}" akan dihapus permanen dari penyimpanan lokal perangkat ini.`,
         confirmLabel: 'Hapus Proyek',
         dangerous: true,
         onConfirm: async () => {
-          const token = getAccessToken();
-          if (target.driveFileId && token) {
-            await deleteDriveFile(token, target.driveFileId).catch(() => {});
-          }
           setProjects((prev) => {
             const remaining = prev.filter((p) => p.id !== id);
             if (remaining.length === 0) {
@@ -1282,12 +965,18 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         },
       });
     },
-    [projects, activeProjectId, driveState.connected, requestConfirm, notify]
+    [projects, activeProjectId, requestConfirm, notify]
   );
 
   // Media Upload & Management
   const saveBlobAsset = useCallback(
-    async (blob: Blob, name: string, category: MediaCategory, folderKey: DriveFolderKey, customFolderName?: string): Promise<MediaItem> => {
+    async (
+      blob: Blob,
+      name: string,
+      category: MediaCategory,
+      folderKey: StudioFolderKey,
+      customFolderName?: string
+    ): Promise<MediaItem> => {
       const localBlobId = `blob_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       await saveBlobToIndexedDb(localBlobId, blob);
 
@@ -1308,25 +997,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         duration = await getAudioDuration(blob);
       }
 
-      let driveId: string | undefined;
-      let driveFolderId: string | undefined;
-      const token = getAccessToken();
-      if (
-        settings.storageMode === 'drive' &&
-        settings.autoSyncDrive &&
-        token &&
-        driveState.folders
-      ) {
-        const targetFolderId = driveState.folders[folderKey] || driveState.rootId;
-        try {
-          const uploaded = await uploadFileToDrive(token, blob, name, targetFolderId);
-          driveId = uploaded.id;
-          driveFolderId = targetFolderId;
-        } catch (err) {
-          console.error('Upload Drive gagal, disimpan lokal:', err);
-        }
-      }
-
       const item: MediaItem = {
         id: `media_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         name,
@@ -1336,30 +1006,12 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         category,
         folderKey,
         customFolderName,
-        driveId,
-        driveFolderId,
         localBlobId,
         thumbnailDataUrl,
         duration,
       };
 
-      setMediaItems((prev) => {
-        const next = [item, ...prev];
-        if (settings.storageMode === 'drive' && settings.autoSyncDrive && driveState.spreadsheetId) {
-          const rows = next.map((m) => [
-            m.driveId || m.id,
-            m.name,
-            m.mimeType,
-            String(m.size),
-            m.uploadedAt,
-            m.customFolderName ? `${m.folderKey}/${m.customFolderName}` : m.folderKey,
-            m.category,
-            m.driveId ? `https://drive.google.com/file/d/${m.driveId}/view` : 'local',
-          ]);
-          void pushMetadataToSheets('Files', rows);
-        }
-        return next;
-      });
+      setMediaItems((prev) => [item, ...prev]);
 
       // Auto-register Audio & Video into Players
       if (category === 'Musik' || blob.type.startsWith('audio/')) {
@@ -1370,7 +1022,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           category: 'Playlist custom',
           duration: duration || 0,
           mediaId: item.id,
-          driveId: item.driveId,
           localBlobId: item.localBlobId,
         };
         setAudioTracks((prev) => [track, ...prev]);
@@ -1385,7 +1036,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             duration: duration || 0,
             size: item.size,
             mediaId: item.id,
-            driveId: item.driveId,
             localBlobId: item.localBlobId,
             thumbnailDataUrl: item.thumbnailDataUrl,
             order: prev.length,
@@ -1395,57 +1045,27 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       return item;
     },
-    [
-      driveState.folders,
-      driveState.rootId,
-      driveState.spreadsheetId,
-      pushMetadataToSheets,
-      settings.storageMode,
-      settings.autoSyncDrive,
-    ]
+    []
   );
 
   const uploadMediaFiles = useCallback(
     async (
       files: File[],
       categoryOverride?: MediaCategory,
-      folderOverride?: DriveFolderKey,
+      folderOverride?: StudioFolderKey,
       customFolderName?: string
     ) => {
       const created: MediaItem[] = [];
       for (const file of files) {
         const category = categoryOverride || detectMediaCategory(file);
-        const folderKey = folderOverride || mapCategoryToDriveFolder(category);
+        const folderKey = folderOverride || mapCategoryToStudioFolder(category);
         const item = await saveBlobAsset(file, file.name, category, folderKey, customFolderName);
         created.push(item);
       }
-      const syncedToDrive =
-        driveState.connected && settings.storageMode === 'drive' && settings.autoSyncDrive;
-      notify(
-        `${created.length} file berhasil disimpan${syncedToDrive ? ' di perangkat & Google Drive' : ' di perangkat lokal'}.`,
-        'success'
-      );
+      notify(`${created.length} file berhasil disimpan di perangkat lokal.`, 'success');
       return created;
     },
-    [saveBlobAsset, driveState.connected, notify, settings.storageMode, settings.autoSyncDrive]
-  );
-
-  const syncMediaListToSheets = useCallback(
-    (list: MediaItem[]) => {
-      if (!driveState.spreadsheetId) return;
-      const rows = list.map((m) => [
-        m.driveId || m.id,
-        m.name,
-        m.mimeType,
-        String(m.size),
-        m.uploadedAt,
-        m.customFolderName ? `${m.folderKey}/${m.customFolderName}` : m.folderKey,
-        m.category,
-        m.driveId ? `https://drive.google.com/file/d/${m.driveId}/view` : 'local',
-      ]);
-      void pushMetadataToSheets('Files', rows);
-    },
-    [driveState.spreadsheetId, pushMetadataToSheets]
+    [saveBlobAsset, notify]
   );
 
   const renameMediaItem = useCallback(
@@ -1453,52 +1073,30 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const item = mediaItems.find((m) => m.id === id);
       if (!item || !newName.trim()) return;
       const cleanName = newName.trim();
-      const token = getAccessToken();
-      if (item.driveId && token) {
-        await updateDriveFile(token, item.driveId, { name: cleanName });
-      }
-      setMediaItems((prev) => {
-        const next = prev.map((m) => (m.id === id ? { ...m, name: cleanName } : m));
-        syncMediaListToSheets(next);
-        return next;
-      });
+      setMediaItems((prev) => prev.map((m) => (m.id === id ? { ...m, name: cleanName } : m)));
       notify('Nama file berhasil diperbarui.', 'success');
     },
-    [mediaItems, syncMediaListToSheets, notify]
+    [mediaItems, notify]
   );
 
   const moveMediaItem = useCallback(
-    async (id: string, targetFolderKey: DriveFolderKey, customFolderName?: string) => {
+    async (id: string, targetFolderKey: StudioFolderKey, customFolderName?: string) => {
       const item = mediaItems.find((m) => m.id === id);
       if (!item) return;
-      const token = getAccessToken();
-      const customFolderObj = customFolderName
-        ? customFolders.find((cf) => cf.parentKey === targetFolderKey && cf.name === customFolderName)
-        : undefined;
-      const targetDriveFolderId = customFolderObj?.driveFolderId || driveState.folders?.[targetFolderKey];
-      if (item.driveId && token && targetDriveFolderId) {
-        await updateDriveFile(token, item.driveId, {
-          addParents: targetDriveFolderId,
-          removeParents: item.driveFolderId || undefined,
-        });
-      }
-      setMediaItems((prev) => {
-        const next = prev.map((m) =>
+      setMediaItems((prev) =>
+        prev.map((m) =>
           m.id === id
             ? {
                 ...m,
                 folderKey: targetFolderKey,
                 customFolderName,
-                driveFolderId: targetDriveFolderId || m.driveFolderId,
               }
             : m
-        );
-        syncMediaListToSheets(next);
-        return next;
-      });
+        )
+      );
       notify(`File dipindahkan ke ${targetFolderKey}${customFolderName ? `/${customFolderName}` : ''}.`, 'success');
     },
-    [mediaItems, customFolders, driveState.folders, syncMediaListToSheets, notify]
+    [mediaItems, notify]
   );
 
   const deleteMediaItem = useCallback(
@@ -1507,22 +1105,14 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!item) return;
       requestConfirm({
         title: 'Hapus File Media?',
-        message: `File "${item.name}" akan dihapus permanen${item.driveId && driveState.connected ? ' dari Media Organizer dan Google Drive' : ' dari Media Organizer'}.`,
+        message: `File "${item.name}" akan dihapus permanen dari Media Organizer perangkat ini.`,
         confirmLabel: 'Hapus File',
         dangerous: true,
         onConfirm: async () => {
-          const token = getAccessToken();
-          if (item.driveId && token) {
-            await deleteDriveFile(token, item.driveId);
-          }
           if (item.localBlobId) {
             await deleteBlobFromIndexedDb(item.localBlobId).catch(() => {});
           }
-          setMediaItems((prev) => {
-            const next = prev.filter((m) => m.id !== id);
-            syncMediaListToSheets(next);
-            return next;
-          });
+          setMediaItems((prev) => prev.filter((m) => m.id !== id));
           setAudioTracks((prev) => prev.filter((t) => t.mediaId !== id));
           setVideoItems((prev) => prev.filter((v) => v.mediaId !== id));
           setMaterialItems((prev) => prev.filter((mat) => mat.mediaId !== id));
@@ -1530,30 +1120,23 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         },
       });
     },
-    [mediaItems, driveState.connected, requestConfirm, syncMediaListToSheets, notify]
+    [mediaItems, requestConfirm, notify]
   );
 
   const createCustomFolder = useCallback(
-    async (name: string, parentKey: DriveFolderKey) => {
+    async (name: string, parentKey: StudioFolderKey) => {
       const clean = name.trim();
       if (!clean) return;
-      const token = getAccessToken();
-      let driveFolderId: string | undefined;
-      if (token && driveState.folders?.[parentKey]) {
-        const res = await createDriveSubfolder(token, clean, driveState.folders[parentKey]);
-        driveFolderId = res.id;
-      }
       const newFolder: CustomFolder = {
         id: `fld_${Date.now()}`,
         name: clean,
         parentKey,
-        driveFolderId,
         createdAt: new Date().toISOString(),
       };
       setCustomFolders((prev) => [...prev, newFolder]);
       notify(`Folder "${clean}" berhasil dibuat di ${parentKey}.`, 'success');
     },
-    [driveState.folders, notify]
+    [notify]
   );
 
   // ==========================
@@ -1616,7 +1199,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         builtInBlobUrlCacheRef.current.set(track.builtInPreset, url);
         return url;
       }
-      return resolveMediaUrl({ driveId: track.driveId, localId: track.localBlobId });
+      return resolveMediaUrl({ localId: track.localBlobId });
     },
     [resolveMediaUrl]
   );
@@ -1906,7 +1489,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         category,
         duration: media.duration || 0,
         mediaId: media.id,
-        driveId: media.driveId,
         localBlobId: media.localBlobId,
       };
       setAudioTracks((prev) => [track, ...prev]);
@@ -2003,23 +1585,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [currentTrackId, stopAudio]
   );
 
-  // Sync Playlists to Google Sheets when changed & connected
-  useEffect(() => {
-    if (!driveState.connected || !driveState.spreadsheetId) return;
-    const rows = musicPlaylists.map((pl) => [
-      pl.id,
-      pl.name,
-      pl.category,
-      'music',
-      pl.updatedAt,
-      JSON.stringify(pl.trackIds),
-    ]);
-    const timer = window.setTimeout(() => {
-      void pushMetadataToSheets('Playlists', rows);
-    }, 1200);
-    return () => window.clearTimeout(timer);
-  }, [musicPlaylists, driveState.connected, driveState.spreadsheetId, pushMetadataToSheets]);
-
   // Video & YouTube actions
   const addVideoFromMedia = useCallback(
     (media: MediaItem) => {
@@ -2036,7 +1601,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         duration: media.duration || 0,
         size: media.size,
         mediaId: media.id,
-        driveId: media.driveId,
         localBlobId: media.localBlobId,
         thumbnailDataUrl: media.thumbnailDataUrl,
         order: videoItems.length,
@@ -2067,10 +1631,13 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setVideoItems((prev) => prev.map((v) => (v.id === id ? { ...v, title: clean } : v)));
   }, []);
 
-  const removeVideoItem = useCallback((id: string) => {
-    setVideoItems((prev) => prev.filter((v) => v.id !== id));
-    if (activeVideoId === id) setActiveVideoId(null);
-  }, [activeVideoId]);
+  const removeVideoItem = useCallback(
+    (id: string) => {
+      setVideoItems((prev) => prev.filter((v) => v.id !== id));
+      if (activeVideoId === id) setActiveVideoId(null);
+    },
+    [activeVideoId]
+  );
 
   const addYoutubeItem = useCallback(
     (item: Omit<YouTubeItem, 'id' | 'order'>) => {
@@ -2079,53 +1646,23 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         id: `yt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         order: youtubeItems.length,
       };
-      setYoutubeItems((prev) => {
-        const next = [...prev, created];
-        if (driveState.connected && driveState.spreadsheetId) {
-          void pushMetadataToSheets(
-            'YouTubeLinks',
-            next.map((y) => [y.id, y.videoId, y.url, y.title, y.thumbnail, y.category, String(y.order)])
-          );
-        }
-        return next;
-      });
+      setYoutubeItems((prev) => [...prev, created]);
       setActiveYoutubeId(created.id);
       notify('Tautan YouTube ditambahkan ke playlist.', 'success');
     },
-    [youtubeItems.length, driveState.connected, driveState.spreadsheetId, pushMetadataToSheets, notify]
+    [youtubeItems.length, notify]
   );
 
-  const updateYoutubeItem = useCallback(
-    (id: string, updates: Partial<YouTubeItem>) => {
-      setYoutubeItems((prev) => {
-        const next = prev.map((y) => (y.id === id ? { ...y, ...updates } : y));
-        if (driveState.connected && driveState.spreadsheetId) {
-          void pushMetadataToSheets(
-            'YouTubeLinks',
-            next.map((y) => [y.id, y.videoId, y.url, y.title, y.thumbnail, y.category, String(y.order)])
-          );
-        }
-        return next;
-      });
-    },
-    [driveState.connected, driveState.spreadsheetId, pushMetadataToSheets]
-  );
+  const updateYoutubeItem = useCallback((id: string, updates: Partial<YouTubeItem>) => {
+    setYoutubeItems((prev) => prev.map((y) => (y.id === id ? { ...y, ...updates } : y)));
+  }, []);
 
   const deleteYoutubeItem = useCallback(
     (id: string) => {
-      setYoutubeItems((prev) => {
-        const next = prev.filter((y) => y.id !== id);
-        if (driveState.connected && driveState.spreadsheetId) {
-          void pushMetadataToSheets(
-            'YouTubeLinks',
-            next.map((y) => [y.id, y.videoId, y.url, y.title, y.thumbnail, y.category, String(y.order)])
-          );
-        }
-        return next;
-      });
+      setYoutubeItems((prev) => prev.filter((y) => y.id !== id));
       if (activeYoutubeId === id) setActiveYoutubeId(null);
     },
-    [activeYoutubeId, driveState.connected, driveState.spreadsheetId, pushMetadataToSheets]
+    [activeYoutubeId]
   );
 
   const reorderYoutubeItem = useCallback((id: string, dir: 'up' | 'down') => {
@@ -2212,7 +1749,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       size: media.size,
       uploadedAt: media.uploadedAt || new Date().toISOString(),
       mediaId: media.id,
-      driveId: media.driveId,
       localBlobId: media.localBlobId,
       order: Date.now(),
     };
@@ -2515,10 +2051,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     updateYoutubeItem,
     deleteYoutubeItem,
     reorderYoutubeItem,
-    driveState,
-    signInWithGoogle,
-    signOutGoogle,
-    syncWithDrive,
     materialItems,
     activeMaterialId,
     setActiveMaterialId,

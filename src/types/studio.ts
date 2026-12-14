@@ -34,7 +34,22 @@ export type AnimationType =
   | 'floating-bubbles'
   | 'smoke'
   | 'equalizer'
-  | 'animated-pattern';
+  | 'animated-pattern'
+  | 'aurora-curtains'
+  | 'bokeh-lights'
+  | 'starfield-warp'
+  | 'laser-beams'
+  | 'matrix-rain'
+  | 'cyber-grid'
+  | 'fireflies'
+  | 'golden-dust'
+  | 'prism-shards'
+  | 'ribbon-trails'
+  | 'nebula-clouds'
+  | 'rain-streaks'
+  | 'floating-lanterns'
+  | 'confetti-cannon'
+  | 'shockwave-pulse';
 
 export type AnimationDirection = 'up' | 'down' | 'left' | 'right' | 'radial';
 
@@ -60,7 +75,6 @@ export interface BackgroundConfig {
   gradientAngle: number;
   gradientStops: [string, string, string?];
   imageUrl?: string;
-  imageDriveId?: string;
   imageLocalId?: string;
   imageOpacity: number;
   overlayColor: string;
@@ -72,16 +86,48 @@ export type CanvasElementType = 'text' | 'image' | 'shape' | 'line' | 'ornament'
 export type ShapeVariant = 'rectangle' | 'circle' | 'triangle' | 'diamond' | 'hexagon' | 'star' | 'frame';
 export type LineVariant = 'solid' | 'dashed' | 'double' | 'gradient' | 'brackets';
 
+export type TextVisualEffect =
+  | 'none'
+  | 'neon-glow'
+  | 'gradient-gold'
+  | 'gradient-sunset'
+  | 'gradient-cyber'
+  | 'gradient-royal'
+  | 'outline'
+  | 'shadow-3d'
+  | 'glass-badge'
+  | 'solid-badge'
+  | 'metallic'
+  | 'retro-split'
+  | 'soft-bloom';
+
+export type TextAnimationType =
+  | 'none'
+  | 'fade-up'
+  | 'fade-down'
+  | 'zoom-in'
+  | 'float'
+  | 'pulse-glow'
+  | 'shimmer'
+  | 'wave-drift'
+  | 'typewriter'
+  | 'glitch'
+  | 'bounce-soft'
+  | 'tracking-expand'
+  | 'slide-left'
+  | 'slide-right'
+  | 'swing-tilt';
+
 export interface CanvasElement {
   id: string;
   type: CanvasElementType;
   name: string;
-  x: number; // percentage 0-100 of canvas width (center or top-left? top-left % for predictable resize)
-  y: number; // percentage 0-100 of canvas height
-  width: number; // percentage 0-100
-  height: number; // percentage 0-100
-  rotation: number; // degrees
-  opacity: number; // 0-1
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  opacity: number;
   zIndex: number;
   locked?: boolean;
   // Text props
@@ -93,9 +139,15 @@ export interface CanvasElement {
   textAlign?: 'left' | 'center' | 'right';
   letterSpacing?: number;
   textShadow?: boolean;
+  textEffect?: TextVisualEffect;
+  textEffectColor?: string;
+  textEffectIntensity?: number; // 0.3 to 2.0
+  textAnimation?: TextAnimationType;
+  textAnimationSpeed?: number; // 0.4 to 2.5
+  textAnimationDelay?: number; // 0 to 5 sec
+  textAnimationLoop?: boolean;
   // Image / Logo props
   src?: string;
-  driveId?: string;
   localId?: string;
   objectFit?: 'contain' | 'cover';
   borderRadius?: number;
@@ -124,7 +176,6 @@ export interface DesignProject {
   animation: AnimationConfig;
   createdAt: string;
   updatedAt: string;
-  driveFileId?: string;
 }
 
 export type MediaCategory =
@@ -138,7 +189,7 @@ export type MediaCategory =
   | 'Dokumen'
   | 'File lainnya';
 
-export type DriveFolderKey =
+export type StudioFolderKey =
   | 'BACKGROUNDS'
   | 'TEMPLATES'
   | 'IMAGES'
@@ -156,10 +207,8 @@ export interface MediaItem {
   size: number;
   uploadedAt: string;
   category: MediaCategory;
-  folderKey: DriveFolderKey;
+  folderKey: StudioFolderKey;
   customFolderName?: string;
-  driveId?: string;
-  driveFolderId?: string;
   localBlobId?: string;
   thumbnailDataUrl?: string;
   duration?: number;
@@ -184,7 +233,6 @@ export interface AudioTrack {
   category: MusicCategory;
   duration: number;
   mediaId?: string;
-  driveId?: string;
   localBlobId?: string;
   builtInPreset?: 'opening' | 'formal' | 'ambient';
 }
@@ -207,7 +255,6 @@ export interface VideoItem {
   duration: number;
   size: number;
   mediaId?: string;
-  driveId?: string;
   localBlobId?: string;
   thumbnailDataUrl?: string;
   order: number;
@@ -242,7 +289,6 @@ export interface MaterialItem {
   size: number;
   uploadedAt: string;
   mediaId?: string;
-  driveId?: string;
   localBlobId?: string;
   externalUrl?: string;
   embedUrl?: string;
@@ -252,33 +298,10 @@ export interface MaterialItem {
 
 export type PresentationStageMode = 'design' | 'video' | 'youtube' | 'material';
 
-export interface DriveQuota {
-  limit: number;
-  usage: number;
-  usageInDrive: number;
-}
-
-export interface DriveConnectionState {
-  connected: boolean;
-  needsReauth?: boolean;
-  userEmail?: string;
-  userName?: string;
-  userPhoto?: string;
-  rootId?: string;
-  folders?: Record<DriveFolderKey, string>;
-  spreadsheetId?: string;
-  quota?: DriveQuota;
-  syncing: boolean;
-  lastSyncedAt?: string;
-  error?: string;
-}
-
 export interface StudioSettings {
   theme?: 'light' | 'dark';
-  storageMode?: 'local' | 'drive';
   defaultAspectRatio: AspectRatioPreset;
   autoSave: boolean;
-  autoSyncDrive: boolean;
   presenterAutoHideControls: boolean;
   presenterHideDelaySec: number;
   autoPauseMusicOnVideo?: boolean;
@@ -318,7 +341,6 @@ export interface StageOverlayState {
 export interface CustomFolder {
   id: string;
   name: string;
-  parentKey: DriveFolderKey;
-  driveFolderId?: string;
+  parentKey: StudioFolderKey;
   createdAt: string;
 }

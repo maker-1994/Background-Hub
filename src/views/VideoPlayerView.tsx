@@ -25,7 +25,7 @@ import {
   Youtube,
 } from 'lucide-react';
 import { useStudio } from '../context/StudioContext';
-import { lookupYoutubeOembed } from '../services/driveClient';
+import { lookupYoutubeOembed } from '../services/youtubeClient';
 
 declare global {
   interface Window {
@@ -193,7 +193,7 @@ export const VideoPlayerView: React.FC = () => {
     }
     setVideoProgress(0);
     setVideoDuration(activeVideo.duration || 0);
-    void resolveMediaUrl({ driveId: activeVideo.driveId, localId: activeVideo.localBlobId }).then(
+    void resolveMediaUrl({ localId: activeVideo.localBlobId }).then(
       (url) => {
         if (active) setVideoSrc(url);
       }

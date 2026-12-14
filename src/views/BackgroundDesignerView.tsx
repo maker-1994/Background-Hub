@@ -37,6 +37,8 @@ import type {
   DesignCategoryGroup,
   LineVariant,
   ShapeVariant,
+  TextAnimationType,
+  TextVisualEffect,
 } from '../types/studio';
 import { exportProjectAsImage, exportProjectAsVideo } from '../utils/canvasExporter';
 
@@ -60,6 +62,40 @@ const BUILTIN_IMAGES = [
   { label: 'Sorot Lampu Panggung', url: '/src/assets/images/bg_cinematic_stage_beams_1795824560960.jpg' },
 ];
 
+const TEXT_EFFECT_OPTIONS: Array<{ id: TextVisualEffect; label: string }> = [
+  { id: 'none', label: 'Normal (Tanpa Efek)' },
+  { id: 'neon-glow', label: 'Neon Glow (Pijar)' },
+  { id: 'soft-bloom', label: 'Soft Bloom (Cahaya Lembut)' },
+  { id: 'gradient-gold', label: 'Gradien Emas Mewah' },
+  { id: 'gradient-sunset', label: 'Gradien Sunset Hangat' },
+  { id: 'gradient-cyber', label: 'Gradien Cyber Neon' },
+  { id: 'gradient-royal', label: 'Gradien Royal Indigo' },
+  { id: 'metallic', label: 'Krom Metalik Perak' },
+  { id: 'outline', label: 'Garis Tepi (Outline)' },
+  { id: 'shadow-3d', label: 'Teks 3D Ekstrusi' },
+  { id: 'retro-split', label: 'Retro Chromatic Split' },
+  { id: 'glass-badge', label: 'Lencana Kaca (Glass)' },
+  { id: 'solid-badge', label: 'Lencana Sorot Solid' },
+];
+
+const TEXT_ANIMATION_OPTIONS: Array<{ id: TextAnimationType; label: string; isEntrance?: boolean }> = [
+  { id: 'none', label: 'Statis (Tanpa Gerak)' },
+  { id: 'fade-up', label: 'Muncul Naik (Fade Up)', isEntrance: true },
+  { id: 'fade-down', label: 'Muncul Turun (Fade Down)', isEntrance: true },
+  { id: 'zoom-in', label: 'Zoom Masuk (Zoom In)', isEntrance: true },
+  { id: 'tracking-expand', label: 'Rentang Huruf Sinematik', isEntrance: true },
+  { id: 'slide-left', label: 'Geser dari Kanan', isEntrance: true },
+  { id: 'slide-right', label: 'Geser dari Kiri', isEntrance: true },
+  { id: 'typewriter', label: 'Ketik Bertahap (Typewriter)', isEntrance: true },
+  { id: 'float', label: 'Melayang Halus (Float)' },
+  { id: 'pulse-glow', label: 'Denyut Cahaya (Pulse)' },
+  { id: 'shimmer', label: 'Kilau Menyapu (Shimmer)' },
+  { id: 'wave-drift', label: 'Alunan Gelombang (Drift)' },
+  { id: 'bounce-soft', label: 'Pantul Lembut (Bounce)' },
+  { id: 'swing-tilt', label: 'Ayunan Halus (Swing)' },
+  { id: 'glitch', label: 'Glitch Digital Cyber' },
+];
+
 export const BackgroundDesignerView: React.FC = () => {
   const {
     projects,
@@ -79,7 +115,6 @@ export const BackgroundDesignerView: React.FC = () => {
     uploadMediaFiles,
     saveBlobAsset,
     resolveMediaUrl,
-    driveState,
     setPresentationOpen,
     setPresentationStageMode,
     setActiveMenu,
@@ -97,7 +132,7 @@ export const BackgroundDesignerView: React.FC = () => {
     label: '',
     progress: 0,
   });
-  const [saveExportDrive, setSaveExportDrive] = useState(true);
+  const [saveExportLocal, setSaveExportLocal] = useState(false);
 
   const bgUploadRef = useRef<HTMLInputElement | null>(null);
   const logoUploadRef = useRef<HTMLInputElement | null>(null);
@@ -307,7 +342,6 @@ export const BackgroundDesignerView: React.FC = () => {
             ...prev.background,
             type: 'image',
             imageUrl: undefined,
-            imageDriveId: uploaded[0].driveId,
             imageLocalId: uploaded[0].localBlobId,
           },
         }),
@@ -338,7 +372,6 @@ export const BackgroundDesignerView: React.FC = () => {
         height: kind === 'Logo' ? 16 : 40,
         rotation: 0,
         opacity: 1,
-        driveId: uploaded[0].driveId,
         localId: uploaded[0].localBlobId,
         objectFit: kind === 'Logo' ? 'contain' : 'cover',
       });
@@ -363,7 +396,7 @@ export const BackgroundDesignerView: React.FC = () => {
       if (kind === 'png' || kind === 'jpeg') {
         const result = await exportProjectAsImage(activeProject, kind, resolveMediaUrl);
         triggerDownload(result.blob, result.filename);
-        if (saveExportDrive && driveState.connected) {
+        if (saveExportLocal) {
           await saveBlobAsset(result.blob, result.filename, 'Background', 'BACKGROUNDS');
         }
         notify(`Desain berhasil diexport sebagai ${result.filename}.`, 'success');
@@ -375,7 +408,7 @@ export const BackgroundDesignerView: React.FC = () => {
           (pct) => setExportingState({ active: true, label: 'Merekam video animasi...', progress: pct })
         );
         triggerDownload(result.blob, result.filename);
-        if (saveExportDrive && driveState.connected) {
+        if (saveExportLocal) {
           await saveBlobAsset(result.blob, result.filename, 'Animasi', 'ANIMATIONS');
         }
         notify(`Video animasi berhasil diexport sebagai ${result.filename}.`, 'success');
@@ -852,7 +885,6 @@ export const BackgroundDesignerView: React.FC = () => {
                                     ...p.background,
                                     type: 'image',
                                     imageUrl: bi.url,
-                                    imageDriveId: undefined,
                                     imageLocalId: undefined,
                                   },
                                 }))
@@ -888,7 +920,6 @@ export const BackgroundDesignerView: React.FC = () => {
                                       ...p.background,
                                       type: 'image',
                                       imageUrl: undefined,
-                                      imageDriveId: m.driveId,
                                       imageLocalId: m.localBlobId,
                                     },
                                   }))
@@ -1378,6 +1409,172 @@ export const BackgroundDesignerView: React.FC = () => {
                       </button>
                     ))}
                   </div>
+
+                  {/* Efek Visual Teks */}
+                  <div className="space-y-2.5 border-t border-slate-200 pt-3 dark:border-slate-800/80">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        Efek Visual Teks
+                      </span>
+                      <Sparkles className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
+                    </div>
+                    <select
+                      value={selectedElement.textEffect || 'none'}
+                      onChange={(e) =>
+                        handleElementChange(selectedElement.id, {
+                          textEffect: e.target.value as TextVisualEffect,
+                          textEffectColor: selectedElement.textEffectColor || '#38bdf8',
+                          textEffectIntensity: selectedElement.textEffectIntensity ?? 1,
+                        })
+                      }
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    >
+                      {TEXT_EFFECT_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+
+                    {selectedElement.textEffect && selectedElement.textEffect !== 'none' && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[11px] text-slate-600 dark:text-slate-400">
+                            Warna Efek
+                          </label>
+                          <input
+                            type="color"
+                            value={selectedElement.textEffectColor || '#38bdf8'}
+                            onChange={(e) =>
+                              handleElementChange(
+                                selectedElement.id,
+                                { textEffectColor: e.target.value },
+                                false
+                              )
+                            }
+                            className="mt-1 h-7 w-full cursor-pointer rounded border border-slate-300 bg-transparent dark:border-slate-700"
+                          />
+                        </div>
+                        <div>
+                          <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                            <span>Intensitas</span>
+                            <span className="font-mono-tabular">
+                              {Math.round((selectedElement.textEffectIntensity ?? 1) * 100)}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.3}
+                            max={2}
+                            step={0.1}
+                            value={selectedElement.textEffectIntensity ?? 1}
+                            onChange={(e) =>
+                              handleElementChange(
+                                selectedElement.id,
+                                { textEffectIntensity: Number(e.target.value) },
+                                false
+                              )
+                            }
+                            className="mt-2 w-full accent-indigo-500"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Animasi Tulisan */}
+                  <div className="space-y-2.5 border-t border-slate-200 pt-3 dark:border-slate-800/80">
+                    <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      Animasi Tulisan
+                    </span>
+                    <select
+                      value={selectedElement.textAnimation || 'none'}
+                      onChange={(e) => {
+                        const nextAnim = e.target.value as TextAnimationType;
+                        const meta = TEXT_ANIMATION_OPTIONS.find((a) => a.id === nextAnim);
+                        handleElementChange(selectedElement.id, {
+                          textAnimation: nextAnim,
+                          textAnimationSpeed: selectedElement.textAnimationSpeed ?? 1,
+                          textAnimationDelay: selectedElement.textAnimationDelay ?? 0,
+                          textAnimationLoop: !meta?.isEntrance,
+                        });
+                      }}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    >
+                      {TEXT_ANIMATION_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+
+                    {selectedElement.textAnimation && selectedElement.textAnimation !== 'none' && (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                              <span>Kecepatan</span>
+                              <span className="font-mono-tabular">
+                                {(selectedElement.textAnimationSpeed ?? 1).toFixed(1)}x
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0.4}
+                              max={2.5}
+                              step={0.1}
+                              value={selectedElement.textAnimationSpeed ?? 1}
+                              onChange={(e) =>
+                                handleElementChange(
+                                  selectedElement.id,
+                                  { textAnimationSpeed: Number(e.target.value) },
+                                  false
+                                )
+                              }
+                              className="mt-1 w-full accent-indigo-500"
+                            />
+                          </div>
+                          <div>
+                            <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                              <span>Jeda Awal</span>
+                              <span className="font-mono-tabular">
+                                {(selectedElement.textAnimationDelay ?? 0).toFixed(1)}s
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={5}
+                              step={0.2}
+                              value={selectedElement.textAnimationDelay ?? 0}
+                              onChange={(e) =>
+                                handleElementChange(
+                                  selectedElement.id,
+                                  { textAnimationDelay: Number(e.target.value) },
+                                  false
+                                )
+                              }
+                              className="mt-1 w-full accent-indigo-500"
+                            />
+                          </div>
+                        </div>
+
+                        <label className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300">
+                          <span>Ulang Terus-Menerus (Loop)</span>
+                          <input
+                            type="checkbox"
+                            checked={selectedElement.textAnimationLoop !== false}
+                            onChange={(e) =>
+                              handleElementChange(selectedElement.id, {
+                                textAnimationLoop: e.target.checked,
+                              })
+                            }
+                            className="h-3.5 w-3.5 accent-indigo-600"
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -1642,17 +1839,17 @@ export const BackgroundDesignerView: React.FC = () => {
               Unduh hasil desain resolusi penuh ({activeProject.width}×{activeProject.height}px) atau rekam animasi bergerak.
             </p>
 
-            {driveState.connected && (
-              <label className="mt-4 flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
-                <input
-                  type="checkbox"
-                  checked={saveExportDrive}
-                  onChange={(e) => setSaveExportDrive(e.target.checked)}
-                  className="h-4 w-4 accent-indigo-600"
-                />
-                <span className="text-xs text-slate-700 dark:text-slate-200">Simpan salinan otomatis ke Google Drive (EVENT_STUDIO)</span>
-              </label>
-            )}
+            <label className="mt-4 flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+              <input
+                type="checkbox"
+                checked={saveExportLocal}
+                onChange={(e) => setSaveExportLocal(e.target.checked)}
+                className="h-4 w-4 accent-indigo-600"
+              />
+              <span className="text-xs text-slate-700 dark:text-slate-200">
+                Simpan salinan juga ke Media Organizer lokal
+              </span>
+            </label>
 
             {exportingState.active ? (
               <div className="mt-5 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
@@ -1783,7 +1980,6 @@ export const BackgroundDesignerView: React.FC = () => {
                         height: mediaPickerKind === 'Logo' ? 16 : 40,
                         rotation: 0,
                         opacity: 1,
-                        driveId: m.driveId,
                         localId: m.localBlobId,
                         objectFit: mediaPickerKind === 'Logo' ? 'contain' : 'cover',
                       });

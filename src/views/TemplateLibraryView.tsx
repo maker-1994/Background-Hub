@@ -157,6 +157,12 @@ export const TemplateLibraryView: React.FC = () => {
                     <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
                       {tpl.category} · {tpl.subCategory} ·{' '}
                       {(tpl.tone || 'dark') === 'light' ? 'Stage Terang' : 'Stage Gelap'}
+                      {tpl.elements.some((el) => el.textEffect && el.textEffect !== 'none')
+                        ? ' · Efek Teks'
+                        : ''}
+                      {tpl.elements.some((el) => el.textAnimation && el.textAnimation !== 'none')
+                        ? ' · Animasi Teks'
+                        : ''}
                     </p>
                     <h3 className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
                       {tpl.name}

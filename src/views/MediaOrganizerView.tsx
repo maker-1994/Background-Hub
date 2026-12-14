@@ -84,7 +84,7 @@ export const MediaOrganizerView: React.FC = () => {
   };
 
   const handlePreview = async (item: MediaItem) => {
-    const url = await resolveMediaUrl({ driveId: item.driveId, localId: item.localBlobId });
+    const url = await resolveMediaUrl({ localId: item.localBlobId });
     if (!url) {
       notify('Tidak dapat memuat pratinjau file ini.', 'error');
       return;
@@ -93,7 +93,7 @@ export const MediaOrganizerView: React.FC = () => {
   };
 
   const handleDownload = async (item: MediaItem) => {
-    const url = await resolveMediaUrl({ driveId: item.driveId, localId: item.localBlobId });
+    const url = await resolveMediaUrl({ localId: item.localBlobId });
     if (!url) {
       notify('File tidak tersedia untuk diunduh.', 'error');
       return;

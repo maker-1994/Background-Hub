@@ -49,8 +49,6 @@ export const DashboardView: React.FC = () => {
     materialItems,
     rundownCues,
     launchRundownCue,
-    driveState,
-    settings,
     createNewProject,
     importProjectPackage,
   } = useStudio();
@@ -88,13 +86,6 @@ export const DashboardView: React.FC = () => {
     return mediaItems.reduce((sum, item) => sum + (item.size || 0), 0);
   }, [mediaItems]);
 
-  const quotaPct = useMemo(() => {
-    if (!driveState.quota || !driveState.quota.limit) return 0;
-    return Math.min(100, Math.round((driveState.quota.usage / driveState.quota.limit) * 100));
-  }, [driveState.quota]);
-
-  const storageMode = settings.storageMode ?? 'local';
-
   const handleCreateQuick = (e: React.FormEvent) => {
     e.preventDefault();
     createNewProject({ name: newName.trim() || 'Desain Baru', category: newCat, subCategory: newSub });
@@ -115,7 +106,7 @@ export const DashboardView: React.FC = () => {
               Rancang panggung, audio, video & materi dalam satu layar.
             </h1>
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-              {TEMPLATE_LIBRARY.length} template siap pakai · {ORNAMENT_LIBRARY.length} ornamen vektor · 17 efek animasi real-time · tersimpan langsung di perangkat Anda.
+              {TEMPLATE_LIBRARY.length} template siap pakai · {ORNAMENT_LIBRARY.length} ornamen vektor · 32 efek animasi & efek teks · tersimpan langsung di perangkat Anda.
             </p>
           </div>
 
@@ -273,42 +264,23 @@ export const DashboardView: React.FC = () => {
           );
         })}
 
-        {/* Storage Cell (Local Device Default / Optional Drive) */}
+        {/* Storage Cell (Local Device Storage) */}
         <button
           type="button"
           onClick={() => setActiveMenu('settings')}
           className="group flex flex-col justify-between p-4 text-left hover:bg-slate-50/90 dark:hover:bg-slate-800/35"
         >
           <div className="flex items-center justify-between text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
-            <span>{storageMode === 'drive' && driveState.connected ? 'Drive + Lokal' : 'Penyimpanan'}</span>
+            <span>Penyimpanan</span>
             <HardDrive className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          {storageMode === 'drive' && driveState.connected && driveState.quota ? (
-            <>
-              <p className="mt-2.5 font-mono-tabular text-base font-bold text-slate-900 dark:text-white">
-                {formatBytes(driveState.quota.usage)}
-                <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                  {' '}/ {formatBytes(driveState.quota.limit)}
-                </span>
-              </p>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                <div
-                  className="h-full rounded-full bg-emerald-500"
-                  style={{ width: `${Math.max(4, quotaPct)}%` }}
-                />
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="mt-2.5 font-mono-tabular text-lg font-bold text-slate-900 dark:text-white">
-                {formatBytes(localUsedBytes)}
-              </p>
-              <span className="mt-1.5 inline-flex items-center gap-0.5 text-[11px] text-emerald-600 dark:text-emerald-400">
-                Lokal perangkat · Default
-                <ArrowUpRight className="h-3 w-3 opacity-70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              </span>
-            </>
-          )}
+          <p className="mt-2.5 font-mono-tabular text-lg font-bold text-slate-900 dark:text-white">
+            {formatBytes(localUsedBytes)}
+          </p>
+          <span className="mt-1.5 inline-flex items-center gap-0.5 text-[11px] text-emerald-600 dark:text-emerald-400">
+            Lokal perangkat
+            <ArrowUpRight className="h-3 w-3 opacity-70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          </span>
         </button>
       </section>
 

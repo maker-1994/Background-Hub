@@ -231,11 +231,7 @@ export const MaterialStage: React.FC<MaterialStageProps> = ({
   const [slideIdx, setSlideIdx] = useState(0);
   const [showSpeakerNotes, setShowSpeakerNotes] = useState(false);
   const [zoom, setZoom] = useState(100);
-  const [legacyFallback, setLegacyFallback] = useState<'drive' | 'unsupported' | null>(null);
-
-  const drivePreviewUrl = material.driveId
-    ? `https://drive.google.com/file/d/${encodeURIComponent(material.driveId)}/preview`
-    : null;
+  const [legacyFallback, setLegacyFallback] = useState<'unsupported' | null>(null);
 
   const lowerName = material.fileName.toLowerCase();
 
@@ -268,16 +264,13 @@ export const MaterialStage: React.FC<MaterialStageProps> = ({
 
         if (material.kind === 'pdf' || material.kind === 'image') {
           const resolved = await resolveMediaUrl({
-            driveId: material.driveId,
             localId: material.localBlobId,
           });
           if (!active) return;
           if (resolved) {
             setBlobUrl(resolved);
-          } else if (drivePreviewUrl) {
-            setLegacyFallback('drive');
           } else {
-            throw new Error('File materi tidak ditemukan di penyimpanan lokal maupun Google Drive.');
+            throw new Error('File materi tidak ditemukan di penyimpanan lokal perangkat.');
           }
           setLoading(false);
           return;
@@ -288,29 +281,22 @@ export const MaterialStage: React.FC<MaterialStageProps> = ({
 
         if (isLegacyWord || isLegacyPpt || material.kind === 'other') {
           const resolved = await resolveMediaUrl({
-            driveId: material.driveId,
             localId: material.localBlobId,
           });
           if (!active) return;
           if (resolved) setBlobUrl(resolved);
-          setLegacyFallback(drivePreviewUrl ? 'drive' : 'unsupported');
+          setLegacyFallback('unsupported');
           setLoading(false);
           return;
         }
 
         const blob = await resolveMediaBlob({
-          driveId: material.driveId,
           localId: material.localBlobId,
         });
         if (!active) return;
 
         if (!blob) {
-          if (drivePreviewUrl) {
-            setLegacyFallback('drive');
-            setLoading(false);
-            return;
-          }
-          throw new Error('File materi belum tersedia. Pastikan file tersimpan lokal atau akun Google Drive terhubung.');
+          throw new Error('File materi belum tersedia di penyimpanan lokal perangkat ini.');
         }
 
         ownedObjectUrl = URL.createObjectURL(blob);
@@ -329,7 +315,7 @@ export const MaterialStage: React.FC<MaterialStageProps> = ({
           const parsed = await parsePptxBlob(blob);
           if (!active) return;
           if (parsed.length === 0) {
-            setLegacyFallback(drivePreviewUrl ? 'drive' : 'unsupported');
+            setLegacyFallback('unsupported');
           } else {
             setSlides(parsed);
             setSlideIdx(0);
@@ -355,7 +341,7 @@ export const MaterialStage: React.FC<MaterialStageProps> = ({
         URL.revokeObjectURL(ownedObjectUrl);
       }
     };
-  }, [material.id, material.kind, material.driveId, material.localBlobId, material.embedUrl, material.externalUrl, lowerName, drivePreviewUrl, resolveMediaBlob, resolveMediaUrl]);
+  }, [material.id, material.kind, material.localBlobId, material.embedUrl, material.externalUrl, lowerName, resolveMediaBlob, resolveMediaUrl]);
 
   const stepSlide = useCallback(
     (dir: -1 | 1) => {
@@ -394,7 +380,6 @@ export const MaterialStage: React.FC<MaterialStageProps> = ({
     const url =
       blobUrl ||
       (await resolveMediaUrl({
-        driveId: material.driveId,
         localId: material.localBlobId,
       }));
     if (!url) return;
@@ -404,7 +389,7 @@ export const MaterialStage: React.FC<MaterialStageProps> = ({
     document.body.appendChild(a);
     a.click();
     a.remove();
-  }, [blobUrl, material.driveId, material.fileName, material.localBlobId, material.title, resolveMediaUrl]);
+  }, [blobUrl, material.fileName, material.localBlobId, material.title, resolveMediaUrl]);
 
   const activeSheet = sheets[activeSheetIdx] || null;
   const filteredSheetRows = useMemo(() => {
@@ -538,7 +523,7 @@ export const MaterialStage: React.FC<MaterialStageProps> = ({
               </a>
             )}
 
-            {material.kind !== 'link' && (blobUrl || material.localBlobId || material.driveId) && (
+            {material.kind !== 'link' && (blobUrl || material.localBlobId) && (
               <button
                 type="button"
                 onClick={() => void handleDownload()}
@@ -582,10 +567,10 @@ export const MaterialStage: React.FC<MaterialStageProps> = ({
         )}
 
         {/* PDF Viewer */}
-        {!loading && !error && material.kind === 'pdf' && (blobUrl || drivePreviewUrl) && (
+        {!loading && !error && material.kind === 'pdf' && blobUrl && (
           <iframe
             title={material.title}
-            src={blobUrl || drivePreviewUrl || ''}
+            src={blobUrl}
             className="h-full w-full border-0 bg-white"
           />
         )}
@@ -614,16 +599,6 @@ export const MaterialStage: React.FC<MaterialStageProps> = ({
           />
         )}
 
-        {/* Google Drive Preview Fallback for Legacy .doc / .ppt / other */}
-        {!loading && !error && legacyFallback === 'drive' && drivePreviewUrl && (
-          <iframe
-            title={material.title}
-            src={drivePreviewUrl}
-            allowFullScreen
-            className="h-full w-full border-0 bg-white"
-          />
-        )}
-
         {/* Unsupported Offline Binary Guidance */}
         {!loading && !error && legacyFallback === 'unsupported' && (
           <div className="flex h-full flex-col items-center justify-center p-8 text-center">
@@ -633,8 +608,8 @@ export const MaterialStage: React.FC<MaterialStageProps> = ({
             </h3>
             <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-slate-600 dark:text-slate-400">
               Browser hanya dapat membaca dokumen modern secara offline (PDF, DOCX, XLSX, CSV, PPTX, TXT, dan Gambar).
-              Simpan ulang file ke format <strong>.pdf</strong>, <strong>.docx</strong>, atau <strong>.pptx</strong>,
-              atau unggah ke Google Drive agar dapat dipratinjau otomatis.
+              Simpan ulang file ke format <strong>.pdf</strong>, <strong>.docx</strong>, atau <strong>.pptx</strong>
+              atau gunakan tautan embed presentasi online.
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
               <button

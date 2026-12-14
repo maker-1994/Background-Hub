@@ -199,71 +199,239 @@
   animation: eq-bar-bounce 0.9s ease-in-out infinite;
 }
 
-/* Official Google Sign-In Button Styling (Light + Dark) */
-.gsi-material-button {
-  -moz-user-select: none;
-  -webkit-user-select: none;
-  -ms-user-select: none;
-  -webkit-appearance: none;
-  background-color: #fdfcf9;
-  background-image: none;
-  border: 1px solid #d6d3cb;
-  border-radius: 10px;
-  box-sizing: border-box;
-  color: #1e2430;
-  cursor: pointer;
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  font-weight: 500;
-  height: 38px;
-  letter-spacing: 0.15px;
-  outline: none;
-  overflow: hidden;
-  padding: 0 14px;
-  position: relative;
-  text-align: center;
-  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
-  vertical-align: middle;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* Text Visual Effects & Motion Animations */
+@keyframes es-text-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(14%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.gsi-material-button:hover {
-  background-color: #ffffff;
-  border-color: #a8a29e;
-  box-shadow: 0 2px 8px -2px rgba(28, 25, 23, 0.08);
+@keyframes es-text-fade-down {
+  0% {
+    opacity: 0;
+    transform: translateY(-14%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.dark .gsi-material-button {
-  background-color: #171f2c;
-  border-color: rgba(226, 232, 240, 0.14);
-  color: #d8dee9;
+@keyframes es-text-zoom-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
-.dark .gsi-material-button:hover {
-  background-color: #1d2738;
-  border-color: rgba(226, 232, 240, 0.26);
+@keyframes es-text-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6%);
+  }
 }
 
-.gsi-material-button:disabled {
-  cursor: default;
-  opacity: 0.5;
+@keyframes es-text-pulse-glow {
+  0%, 100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.028);
+    filter: brightness(1.22);
+  }
 }
 
-.gsi-material-button-content-wrapper {
-  display: flex;
-  align-items: center;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  gap: 10px;
+@keyframes es-text-shimmer {
+  0% {
+    background-position: 200% 50%;
+  }
+  100% {
+    background-position: -200% 50%;
+  }
 }
 
-.gsi-material-button-icon {
-  height: 17px;
-  width: 17px;
-  min-width: 17px;
+@keyframes es-text-wave-drift {
+  0%, 100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate(1.2%, -3%) rotate(-0.6deg);
+  }
+  75% {
+    transform: translate(-1.2%, 3%) rotate(0.6deg);
+  }
+}
+
+@keyframes es-text-typewriter {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes es-text-glitch {
+  0%, 76%, 100% {
+    transform: translate(0, 0);
+    filter: none;
+  }
+  78% {
+    transform: translate(-2px, 1px);
+    filter: drop-shadow(2px 0 rgba(34, 211, 238, 0.85)) drop-shadow(-2px 0 rgba(244, 63, 94, 0.85));
+  }
+  81% {
+    transform: translate(2px, -1px);
+    filter: drop-shadow(-2px 0 rgba(34, 211, 238, 0.85)) drop-shadow(2px 0 rgba(244, 63, 94, 0.85));
+  }
+  84% {
+    transform: translate(-1px, 0);
+    filter: none;
+  }
+  88% {
+    transform: translate(2px, 1px);
+    filter: drop-shadow(2px 0 rgba(251, 191, 36, 0.8));
+  }
+}
+
+@keyframes es-text-bounce-soft {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  45% {
+    transform: translateY(-7%) scale(1.015);
+  }
+  65% {
+    transform: translateY(2%) scale(0.99);
+  }
+}
+
+@keyframes es-text-tracking-expand {
+  0% {
+    opacity: 0;
+    letter-spacing: -0.06em;
+    transform: scaleX(0.92);
+  }
+  100% {
+    opacity: 1;
+    letter-spacing: inherit;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes es-text-slide-left {
+  0% {
+    opacity: 0;
+    transform: translateX(14%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes es-text-slide-right {
+  0% {
+    opacity: 0;
+    transform: translateX(-14%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes es-text-swing-tilt {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-1.6deg);
+  }
+  75% {
+    transform: rotate(1.6deg);
+  }
+}
+
+.es-text-anim {
+  animation-duration: var(--es-txt-dur, 2.4s);
+  animation-delay: var(--es-txt-delay, 0s);
+  animation-iteration-count: var(--es-txt-iter, infinite);
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+
+.es-text-fade-up {
+  animation-name: es-text-fade-up;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.es-text-fade-down {
+  animation-name: es-text-fade-down;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.es-text-zoom-in {
+  animation-name: es-text-zoom-in;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.es-text-float {
+  animation-name: es-text-float;
+  animation-timing-function: ease-in-out;
+}
+.es-text-pulse-glow {
+  animation-name: es-text-pulse-glow;
+  animation-timing-function: ease-in-out;
+}
+.es-text-shimmer {
+  animation-name: es-text-shimmer;
+  animation-timing-function: linear;
+}
+.es-text-wave-drift {
+  animation-name: es-text-wave-drift;
+  animation-timing-function: ease-in-out;
+}
+.es-text-typewriter {
+  animation-name: es-text-typewriter;
+  animation-timing-function: cubic-bezier(0.35, 0, 0.25, 1);
+}
+.es-text-glitch {
+  animation-name: es-text-glitch;
+  animation-timing-function: steps(2, end);
+}
+.es-text-bounce-soft {
+  animation-name: es-text-bounce-soft;
+  animation-timing-function: ease-in-out;
+}
+.es-text-tracking-expand {
+  animation-name: es-text-tracking-expand;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.es-text-slide-left {
+  animation-name: es-text-slide-left;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.es-text-slide-right {
+  animation-name: es-text-slide-right;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.es-text-swing-tilt {
+  animation-name: es-text-swing-tilt;
+  animation-timing-function: ease-in-out;
 }
 
 /* Custom sleek scrollbar */
@@ -361,7 +529,8 @@
 @media (prefers-reduced-motion: reduce) {
   .studio-view-enter,
   .eq-bar,
-  .footer-credit-flip {
+  .footer-credit-flip,
+  .es-text-anim {
     animation: none;
   }
   .stage-ticker-track {

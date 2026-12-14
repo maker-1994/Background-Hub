@@ -47,14 +47,13 @@ function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, outerR:
 
 async function prepareProjectImages(
   project: DesignProject,
-  resolveSrc: (opts: { url?: string; driveId?: string; localId?: string }) => Promise<string | null>
+  resolveSrc: (opts: { url?: string; localId?: string }) => Promise<string | null>
 ): Promise<Map<string, HTMLImageElement>> {
   const imageMap = new Map<string, HTMLImageElement>();
 
   if (project.background.type === 'image') {
     const bgSrc = await resolveSrc({
       url: project.background.imageUrl,
-      driveId: project.background.imageDriveId,
       localId: project.background.imageLocalId,
     });
     if (bgSrc) {
@@ -65,7 +64,7 @@ async function prepareProjectImages(
 
   for (const el of project.elements) {
     if (el.type === 'image') {
-      const src = await resolveSrc({ url: el.src, driveId: el.driveId, localId: el.localId });
+      const src = await resolveSrc({ url: el.src, localId: el.localId });
       if (src) {
         const img = await loadImage(src);
         if (img) imageMap.set(el.id, img);
@@ -86,7 +85,8 @@ function renderElement(
   canvasW: number,
   canvasH: number,
   refWidth: number,
-  images: Map<string, HTMLImageElement>
+  images: Map<string, HTMLImageElement>,
+  animTimeSec: number
 ) {
   const x = (el.x / 100) * canvasW;
   const y = (el.y / 100) * canvasH;
@@ -105,24 +105,83 @@ function renderElement(
     const fontSize = Math.max(10, (el.fontSize || 48) * scale);
     const fontFamily = el.fontFamily || 'Plus Jakarta Sans';
     const fontWeight = el.fontWeight || '600';
+    const eff = el.textEffect || 'none';
+    const effColor = el.textEffectColor || '#38bdf8';
+    const effInt = el.textEffectIntensity ?? 1;
+    const animType = el.textAnimation || 'none';
+    const animSpeed = Math.max(0.4, Math.min(2.5, el.textAnimationSpeed ?? 1));
+    const animDelay = Math.max(0, Math.min(5, el.textAnimationDelay ?? 0));
+    const tLocal = Math.max(0, animTimeSec - animDelay) * animSpeed;
+
+    // Apply time-driven text motion transform
+    let extraOpacity = 1;
+    let extraOffsetX = 0;
+    let extraOffsetY = 0;
+    let extraScale = 1;
+    let extraRot = 0;
+    let revealRatio = 1;
+    let extraLetterSpacing = 0;
+
+    if (animType === 'fade-up') {
+      const p = Math.min(1, tLocal / 1.1);
+      extraOpacity = p;
+      extraOffsetY = (1 - p) * h * 0.14;
+    } else if (animType === 'fade-down') {
+      const p = Math.min(1, tLocal / 1.1);
+      extraOpacity = p;
+      extraOffsetY = -(1 - p) * h * 0.14;
+    } else if (animType === 'zoom-in') {
+      const p = Math.min(1, tLocal / 1.1);
+      extraOpacity = p;
+      extraScale = 0.84 + 0.16 * p;
+    } else if (animType === 'float') {
+      extraOffsetY = -Math.sin(tLocal * 2.2) * h * 0.04;
+    } else if (animType === 'pulse-glow') {
+      extraScale = 1 + 0.025 * Math.sin(tLocal * 2.2);
+    } else if (animType === 'wave-drift') {
+      extraOffsetX = Math.sin(tLocal * 2.0) * w * 0.012;
+      extraOffsetY = Math.cos(tLocal * 2.0) * h * 0.03;
+      extraRot = Math.sin(tLocal * 2.0) * 0.01;
+    } else if (animType === 'typewriter') {
+      revealRatio = Math.min(1, tLocal / 1.1);
+    } else if (animType === 'bounce-soft') {
+      extraOffsetY = -Math.abs(Math.sin(tLocal * 2.6)) * h * 0.06;
+    } else if (animType === 'tracking-expand') {
+      const p = Math.min(1, tLocal / 1.1);
+      extraOpacity = p;
+      extraLetterSpacing = (1 - p) * -4 * scale;
+    } else if (animType === 'slide-left') {
+      const p = Math.min(1, tLocal / 1.1);
+      extraOpacity = p;
+      extraOffsetX = (1 - p) * w * 0.14;
+    } else if (animType === 'slide-right') {
+      const p = Math.min(1, tLocal / 1.1);
+      extraOpacity = p;
+      extraOffsetX = -(1 - p) * w * 0.14;
+    } else if (animType === 'swing-tilt') {
+      extraRot = Math.sin(tLocal * 2.2) * 0.026;
+    }
+
+    ctx.globalAlpha *= extraOpacity;
+    ctx.translate(extraOffsetX, extraOffsetY);
+    ctx.rotate(extraRot);
+    ctx.scale(extraScale, extraScale);
+
     ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}", sans-serif`;
     if ('letterSpacing' in ctx) {
-      (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${(el.letterSpacing || 0) * scale}px`;
+      (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${(el.letterSpacing || 0) * scale + extraLetterSpacing}px`;
     }
-    ctx.fillStyle = el.color || '#f8fafc';
     ctx.textBaseline = 'middle';
-
-    if (el.textShadow) {
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-      ctx.shadowBlur = 14 * scale;
-      ctx.shadowOffsetY = 3 * scale;
-    }
 
     const align = el.textAlign || 'center';
     ctx.textAlign = align;
     const textX = align === 'left' ? -w / 2 : align === 'right' ? w / 2 : 0;
 
-    const paragraphs = (el.text || '').split('\n');
+    const rawText = el.text || '';
+    const displayText =
+      revealRatio < 1 ? rawText.slice(0, Math.max(1, Math.round(rawText.length * revealRatio))) : rawText;
+
+    const paragraphs = displayText.split('\n');
     const lines: string[] = [];
     for (const para of paragraphs) {
       if (!para.trim()) {
@@ -146,9 +205,114 @@ function renderElement(
     const lineHeight = fontSize * 1.22;
     const totalH = lines.length * lineHeight;
     const startY = -totalH / 2 + lineHeight / 2;
+
+    // Optional badge backing for glass-badge or solid-badge
+    if (eff === 'glass-badge' || eff === 'solid-badge') {
+      const maxLineW = Math.min(
+        w,
+        Math.max(fontSize * 2, ...lines.map((ln) => ctx.measureText(ln).width)) + fontSize * 0.9
+      );
+      const badgeH = Math.max(lineHeight, totalH + fontSize * 0.45);
+      const bx = align === 'left' ? -w / 2 : align === 'right' ? w / 2 - maxLineW : -maxLineW / 2;
+      const by = -badgeH / 2;
+      ctx.save();
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(bx, by, maxLineW, badgeH, 14 * scale);
+      } else {
+        ctx.rect(bx, by, maxLineW, badgeH);
+      }
+      if (eff === 'solid-badge') {
+        ctx.fillStyle = effColor;
+        ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.52)';
+        ctx.fill();
+        ctx.strokeStyle = effColor;
+        ctx.lineWidth = Math.max(1, 1.5 * scale);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Build fill style (gradient or solid)
+    let fillStyle: string | CanvasGradient = el.color || '#f8fafc';
+    if (eff.startsWith('gradient-') || eff === 'metallic') {
+      const grad = ctx.createLinearGradient(-w / 2, -totalH / 2, w / 2, totalH / 2);
+      if (eff === 'gradient-gold') {
+        grad.addColorStop(0, '#fef08a');
+        grad.addColorStop(0.45, '#f59e0b');
+        grad.addColorStop(1, '#fde047');
+      } else if (eff === 'gradient-sunset') {
+        grad.addColorStop(0, '#fde047');
+        grad.addColorStop(0.5, '#fb7185');
+        grad.addColorStop(1, effColor);
+      } else if (eff === 'gradient-cyber') {
+        grad.addColorStop(0, '#22d3ee');
+        grad.addColorStop(0.5, '#818cf8');
+        grad.addColorStop(1, effColor);
+      } else if (eff === 'gradient-royal') {
+        grad.addColorStop(0, '#e0e7ff');
+        grad.addColorStop(0.5, '#a5b4fc');
+        grad.addColorStop(1, effColor);
+      } else {
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.48, '#cbd5e1');
+        grad.addColorStop(0.55, '#64748b');
+        grad.addColorStop(1, '#e2e8f0');
+      }
+      fillStyle = grad;
+    }
+
+    if (eff === 'neon-glow') {
+      ctx.shadowColor = effColor;
+      ctx.shadowBlur = 24 * effInt * scale;
+      ctx.shadowOffsetY = 0;
+    } else if (eff === 'soft-bloom') {
+      ctx.shadowColor = effColor;
+      ctx.shadowBlur = 28 * effInt * scale;
+      ctx.shadowOffsetY = 3 * scale;
+    } else if (el.textShadow) {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+      ctx.shadowBlur = 14 * scale;
+      ctx.shadowOffsetY = 3 * scale;
+    }
+
     for (let i = 0; i < lines.length; i++) {
-      if (lines[i]) {
-        ctx.fillText(lines[i], textX, startY + i * lineHeight, w);
+      const line = lines[i];
+      if (!line) continue;
+      const ly = startY + i * lineHeight;
+
+      if (eff === 'shadow-3d') {
+        const step = 1.6 * effInt * scale;
+        ctx.save();
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = effColor;
+        for (let d = 5; d >= 1; d--) {
+          ctx.fillText(line, textX + step * d, ly + step * d, w);
+        }
+        ctx.restore();
+      } else if (eff === 'retro-split') {
+        const off = 3.2 * effInt * scale;
+        ctx.save();
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillText(line, textX - off, ly - off * 0.4, w);
+        ctx.fillStyle = effColor;
+        ctx.fillText(line, textX + off, ly + off * 0.4, w);
+        ctx.restore();
+      }
+
+      ctx.fillStyle = fillStyle;
+      ctx.fillText(line, textX, ly, w);
+
+      if (eff === 'outline') {
+        ctx.save();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = effColor;
+        ctx.lineWidth = Math.max(1, 2.4 * effInt * scale);
+        ctx.strokeText(line, textX, ly, w);
+        ctx.restore();
       }
     }
   } else if (el.type === 'image' || el.type === 'ornament') {
@@ -361,14 +525,14 @@ export function renderProjectToContext(
   // 3. Sorted Elements
   const sorted = [...project.elements].sort((a, b) => a.zIndex - b.zIndex);
   for (const el of sorted) {
-    renderElement(ctx, el, width, height, project.width || 1920, images);
+    renderElement(ctx, el, width, height, project.width || 1920, images, animTimeSec);
   }
 }
 
 export async function exportProjectAsImage(
   project: DesignProject,
   format: 'png' | 'jpeg',
-  resolveSrc: (opts: { url?: string; driveId?: string; localId?: string }) => Promise<string | null>
+  resolveSrc: (opts: { url?: string; localId?: string }) => Promise<string | null>
 ): Promise<{ blob: Blob; filename: string; mimeType: string }> {
   const canvas = document.createElement('canvas');
   canvas.width = project.width || 1920;
@@ -397,7 +561,7 @@ export async function exportProjectAsImage(
 export async function exportProjectAsVideo(
   project: DesignProject,
   durationSec: number,
-  resolveSrc: (opts: { url?: string; driveId?: string; localId?: string }) => Promise<string | null>,
+  resolveSrc: (opts: { url?: string; localId?: string }) => Promise<string | null>,
   onProgress?: (pct: number) => void
 ): Promise<{ blob: Blob; filename: string; mimeType: string }> {
   const maxDim = 1280;
